@@ -5,12 +5,12 @@ import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { conversionNotes, cut, duration, limitIdle, parseCast, PATTERNS, redact, removeInput, serializeCast, setSpeed, toHtml, trim, type Cast, type CastVersion, type CutMode, type Finding } from './core/index.js';
 
-const HELP = `castcut - edit asciinema recordings and remove secrets from them
+const HELP = `castredact - edit asciinema recordings and remove secrets from them
 
 Usage
-  castcut trim <file> [options]     cut, speed up and shorten pauses
-  castcut redact <file> [options]   find secrets and replace them
-  castcut html <file> [options]     write a web page that plays the recording
+  castredact trim <file> [options]     cut, speed up and shorten pauses
+  castredact scrub <file> [options]    find secrets and replace them
+  castredact html <file> [options]     write a web page that plays the recording
 
 Use - as the file to read standard input. Without -o the result goes to standard output.
 
@@ -26,7 +26,7 @@ Options for trim (all times are in seconds of the original recording)
   --idle <seconds>       shorten longer pauses to this
   --mode <mode>          auto, snapshot or replay (default: auto)
 
-Options for redact
+Options for scrub
   -w, --word <text>      also remove this word or phrase, can be repeated
   --skip <kind>          leave out a kind of secret, can be repeated
   --mask <char>          * • █ or ░ (default: *)
@@ -84,11 +84,11 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(HELP);
     return v.help ? 0 : 2;
   }
-  if (!['trim', 'redact', 'html'].includes(command)) throw new UsageError(`unknown command "${command}"`);
+  if (!['trim', 'scrub', 'html'].includes(command)) throw new UsageError(`unknown command "${command}"`);
   if (!file || positionals.length > 2) throw new UsageError('give one recording to work on');
   if (v.format && v.format !== '2' && v.format !== '3') throw new UsageError('--format must be 2 or 3');
   if (v.mode && !['auto', 'snapshot', 'replay'].includes(v.mode)) throw new UsageError('--mode must be auto, snapshot or replay');
-  for (const s of v.skip ?? []) if (!kinds.some(([id]) => id === s)) throw new UsageError(`unknown kind "${s}". See castcut --kinds`);
+  for (const s of v.skip ?? []) if (!kinds.some(([id]) => id === s)) throw new UsageError(`unknown kind "${s}". See castredact --kinds`);
 
   let cast: Cast = parseCast(readFileSync(file === '-' ? 0 : file, 'utf8'));
   const format = (v.format ? Number(v.format) : cast.version) as CastVersion;
@@ -136,7 +136,7 @@ async function main(argv: string[]): Promise<number> {
     say(`${before.toFixed(1)}s before, ${duration(cast).toFixed(1)}s after`);
   }
 
-  if (command === 'redact') {
+  if (command === 'scrub') {
     if (v['drop-input']) cast = removeInput(cast);
     const options = { words: v.word, skip: v.skip, mask: v.mask };
     const r = redact(cast, options);
@@ -167,8 +167,8 @@ async function main(argv: string[]): Promise<number> {
 main(process.argv.slice(2)).then(
   (code) => (process.exitCode = code),
   (e: Error & { code?: string }) => {
-    say(`castcut: ${e.message}`);
-    if (e instanceof UsageError || e.code?.startsWith('ERR_PARSE_ARGS')) say('Run castcut --help to see the options.');
+    say(`castredact: ${e.message}`);
+    if (e instanceof UsageError || e.code?.startsWith('ERR_PARSE_ARGS')) say('Run castredact --help to see the options.');
     process.exitCode = 2;
   },
 );

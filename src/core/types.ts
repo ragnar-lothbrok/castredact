@@ -19,7 +19,7 @@ export interface CastHeader {
   title?: string;
   env?: Record<string, string>;
   tags?: string[];
-  /** Fields castcut does not know. They are written back unchanged. */
+  /** Fields castredact does not know. They are written back unchanged. */
   extra: Record<string, unknown>;
 }
 

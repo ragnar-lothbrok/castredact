@@ -479,7 +479,7 @@ export interface RedactResult {
   cast: Cast;
   removed: Finding[];
   kept: Finding[];
-  /** What the second scan still found. Empty means nothing castcut can recognise is left. */
+  /** What the second scan still found. Empty means nothing castredact can recognise is left. */
   remaining: Finding[];
 }
 

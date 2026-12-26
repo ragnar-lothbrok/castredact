@@ -1,6 +1,6 @@
 # Third-party notices
 
-castcut itself is under the MIT licence (see LICENSE). It uses these packages, and the
+castredact itself is under the MIT licence (see LICENSE). It uses these packages, and the
 published site and exported HTML pages contain parts of them.
 
 ## asciinema-player
@@ -8,7 +8,7 @@ published site and exported HTML pages contain parts of them.
 Copyright Marcin Kulik and contributors. Apache License 2.0.
 https://github.com/asciinema/asciinema-player
 
-It is used unchanged in HTML pages exported by castcut. The full licence text is copied
+It is used unchanged in HTML pages exported by castredact. The full licence text is copied
 into every exported page and is also below.
 
 ```text

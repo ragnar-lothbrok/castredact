@@ -1,14 +1,14 @@
 {
-  "name": "castcut",
+  "name": "castredact",
   "version": "0.1.0",
-  "description": "Browser editor for asciinema recordings that can also find and remove secrets",
+  "description": "Find and remove secrets in asciinema recordings, and cut and edit them, in your browser",
   "license": "MIT",
   "author": "Raghunandan Gupta",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ragnar-lothbrok/castcut.git"
+    "url": "git+https://github.com/ragnar-lothbrok/castredact.git"
   },
-  "homepage": "https://ragnar-lothbrok.github.io/castcut/",
+  "homepage": "https://ragnar-lothbrok.github.io/castredact/",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -22,7 +22,7 @@
     }
   },
   "bin": {
-    "castcut": "dist/cli.js"
+    "castredact": "dist/cli.js"
   },
   "files": [
     "dist",

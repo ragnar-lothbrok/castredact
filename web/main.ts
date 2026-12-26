@@ -358,7 +358,7 @@ function drawFindings() {
   $('scan-info').textContent = findings.length
     ? `Found ${plural(findings.length, 'possible secret')}.`
     : removed.length && cast() !== saved
-      ? 'Scanned again. Nothing is left that castcut can recognise.'
+      ? 'Scanned again. Nothing is left that castredact can recognise.'
       : 'Nothing found.';
   $('findings').replaceChildren(
     ...findings.map((f, i) => {

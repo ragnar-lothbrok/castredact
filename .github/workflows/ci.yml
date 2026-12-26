@@ -20,8 +20,8 @@ jobs:
       - run: npm run build:site
       - name: Try the command line tool
         run: |
-          node dist/cli.js redact examples/deploy-demo.cast -o clean.cast
-          node dist/cli.js redact clean.cast --check
+          node dist/cli.js scrub examples/deploy-demo.cast -o clean.cast
+          node dist/cli.js scrub clean.cast --check
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
