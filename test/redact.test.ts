@@ -45,7 +45,7 @@ describe('patterns', () => {
     expect(f.map((x) => x.value)).toEqual(['not-a-real-one', 'fakefake99', 'fake-flag-value', 'fake-bearer-value', 'fake-pw-1']);
   });
   it('leaves ordinary text alone', () => {
-    const c = make([[1, 'o', 'export TOKEN=$MY_TOKEN\r\npassword: ********\r\ngit clone git@github.com:a/b.git\r\nnpm i lodash@4.17.21\r\ntokens: 12\r\ncommit 3f786850e387550fdab836ed7e6dc881de23001b\r\n']], wide);
+    const c = make([[1, 'o', 'export TOKEN=$MY_TOKEN\r\npassword: ********\r\ngit clone git@github.com:a/b.git\r\nnpm i lodash@4.17.21\r\ntokens: 12\r\nmax_tokens=4096\r\nconst token = getToken()\r\napi_key=os.environ["X"]\r\ntokenizer: whitespace\r\nlogin --password-stdin registry\r\ncommit 3f786850e387550fdab836ed7e6dc881de23001b\r\n']], wide);
     expect(scan(c)).toEqual([]);
   });
 });
@@ -87,6 +87,40 @@ describe('secrets that are not in one piece', () => {
       const r = clean(make([...events, [99, 'o', '\r\n']], wide));
       const value = secret.split('=').pop()!;
       for (let n = 4; n <= value.length; n++) expect(strip(out(r.cast))).not.toContain(value.slice(0, n));
+    }
+  });
+  it('shown early by shell suggestions and typed over', () => {
+    for (const [name, value] of [['GH', FAKE.github], ['DB_PASSWORD', 'correcthorse']]) {
+      const line = `export ${name}=${value}`;
+      const c = make([...line].map((ch, i) => {
+        const rest = line.slice(i + 1);
+        return [i, 'o', `${ch}${E}[90m${rest}${E}[39m${rest ? `${E}[${rest.length}D` : ''}`];
+      }), { cols: 120, rows: 5 });
+      const left = strip(out(clean(c).cast));
+      for (let i = 0; i + 4 <= value.length; i++) expect(left).not.toContain(value.slice(i, i + 4));
+    }
+  });
+  it('typed in two halves, with the middle inserted later', async () => {
+    const t = FAKE.github;
+    const c = make([[1, 'o', t.slice(0, 10) + t.slice(20)], [2, 'o', `${E}[${t.length - 20}D${E}[10@${t.slice(10, 20)}`]], wide);
+    expect(await text(clean(c).cast)).toBe('*'.repeat(t.length));
+  });
+  it('split at random places with random codes and widths', () => {
+    let seed = 5;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const codes = ['[1m', '[0m', '[38;5;12m', ']0;t\x07', '[?25h'];
+    for (let round = 0; round < 300; round++) {
+      const value = [FAKE.github, FAKE.aws, FAKE.jwt, FAKE.email][rnd(4)];
+      const cols = 12 + rnd(80);
+      let raw = 'x'.repeat(rnd(cols)) + ' ';
+      for (const ch of value) raw += (rnd(4) ? '' : E + codes[rnd(5)]) + ch;
+      raw += ' end\r\n';
+      const events: [number, string, unknown][] = [];
+      for (let i = 0; i < raw.length; ) events.push([events.length, 'o', raw.slice(i, (i += 1 + rnd(9)))]);
+      const r = redact(make(events, { cols, rows: 6 }));
+      expect(r.remaining).toEqual([]);
+      expect(r.removed).toHaveLength(1);
+      expect(strip(out(r.cast)).match(/\*/g)).toHaveLength(value.length);
     }
   });
   it('drawn out of order with cursor moves', async () => {

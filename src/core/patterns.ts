@@ -47,9 +47,14 @@ export const PATTERNS: Pattern[] = [
     id: 'assignment',
     label: 'Password or key setting',
     regex:
-      /(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|auth[_-]?key|credentials?)[A-Za-z0-9_-]{0,20}["']?(?:\s{0,3}[:=]\s{0,3}|(?<=--[a-z-]{0,40})\s)["']?([^\s"'`,;\x01]{4,500})/dgi,
+      /(?!tokeniz|\w{1,20}-stdin)(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|auth[_-]?key|credentials?)[A-Za-z0-9_-]{0,20}["']?(?:\s{0,3}[:=]\s{0,3}|(?<=--[a-z-]{0,40})\s)["']?([^\s"'`,;\x01]{4,500})/dgi,
     random: false,
-    accept: (v) => !placeholder.test(v) && !/^(?:https?:\/\/|\/|\.\/|--|==?|\()/.test(v),
+    accept: (v, text, i) =>
+      !placeholder.test(v) &&
+      !/^(?:https?:\/\/|\/|\.\/|--|==?|\()/.test(v) &&
+      // Code such as getToken() or os.environ["X"], and counts such as max_tokens=4096.
+      !/^(?:[\w.]+\(|os\.environ|process\.env)/.test(v) &&
+      !(/^\d+$/.test(v) && /tokens["']?\s*[:=]\s*["']?$/i.test(text.slice(Math.max(0, i - 40), i))),
   },
   {
     id: 'email',
