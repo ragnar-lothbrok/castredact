@@ -4,7 +4,7 @@ An editor for [asciinema](https://asciinema.org) terminal recordings that runs i
 
 **[Open the editor](https://ragnar-lothbrok.github.io/castcut/)**. It starts with a sample recording. Your own files stay in the browser; nothing is uploaded.
 
-![The castcut editor with the sample recording](docs/editor.png)
+![The castcut editor with the sample recording](docs/editor.jpg)
 
 ## What it does
 
@@ -37,13 +37,10 @@ In the browser: open the page, choose **Open file** or drop a `.cast` file on it
 | M | Add a marker |
 | Ctrl/Cmd + Z, Shift + Ctrl/Cmd + Z | Undo, redo |
 
-On the command line, with Node.js 20 or later. castcut is not on npm, so install it from a copy of this repository:
+On the command line, with Node.js 20 or later. castcut is not on npm, but npm can install it from this repository:
 
 ```sh
-git clone https://github.com/ragnar-lothbrok/castcut.git
-cd castcut
-npm ci
-npm link
+npm install --global github:ragnar-lothbrok/castcut
 ```
 
 ```sh
