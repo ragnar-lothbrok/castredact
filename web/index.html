@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>castcut: edit asciinema recordings and remove secrets</title>
+<meta name="description" content="Cut, speed up and clean asciinema recordings in your browser. Finds tokens, passwords and emails, even when they were typed one key at a time.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<script type="module" src="./main.ts"></script>
+</head>
+<body>
+<header class="top">
+  <h1><img src="./icon.svg" alt="" width="26" height="26">castcut</h1>
+  <p class="file"><strong id="file-name"></strong> <span id="file-info"></span></p>
+  <div class="actions">
+    <button id="undo" type="button" disabled>Undo</button>
+    <button id="redo" type="button" disabled>Redo</button>
+    <button id="open" type="button">Open file</button>
+    <button id="export" type="button" class="primary">Export</button>
+    <input id="file" type="file" accept=".cast,.json,.txt,application/x-asciicast" hidden>
+  </div>
+</header>
+
+<main>
+  <section class="stage" aria-label="Preview and timeline">
+    <div id="screen" class="screen"><div id="term"></div></div>
+    <div class="transport">
+      <button id="play" type="button" class="primary">Play</button>
+      <output id="clock">0:00.0 / 0:00.0</output>
+      <button id="set-from" type="button" title="Shortcut: I">Start selection here</button>
+      <button id="set-to" type="button" title="Shortcut: O">End selection here</button>
+      <button id="add-marker" type="button" title="Shortcut: M">Add marker</button>
+    </div>
+    <div class="timeline-wrap">
+      <div id="timeline" class="timeline" role="slider" tabindex="0" aria-label="Position in the recording" aria-valuemin="0">
+        <canvas id="track"></canvas>
+        <div id="selection" class="selection" hidden></div>
+        <div id="playhead" class="playhead"></div>
+      </div>
+      <div id="flags" class="flags"></div>
+    </div>
+    <p class="hint">Click the timeline to jump, drag to select. Striped parts are pauses longer than 2 seconds.</p>
+    <p id="status" class="status" role="status"></p>
+  </section>
+
+  <aside>
+    <section>
+      <h2>Selection</h2>
+      <div class="row">
+        <label>From <input id="from" type="number" min="0" step="0.1" inputmode="decimal"></label>
+        <label>To <input id="to" type="number" min="0" step="0.1" inputmode="decimal"></label>
+        <button id="clear" type="button">Clear</button>
+      </div>
+      <div class="row">
+        <button id="cut" type="button" class="danger">Cut</button>
+        <button id="keep" type="button">Keep only this</button>
+      </div>
+      <div class="row">
+        <label>Speed <select id="factor"><option value="0.5">0.5x</option><option value="1.5">1.5x</option><option value="2" selected>2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select></label>
+        <button id="speed" type="button">Change speed</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Pauses</h2>
+      <div class="row">
+        <label>Longest pause, in seconds <input id="idle" type="number" min="0" step="0.5" value="2" inputmode="decimal"></label>
+        <button id="limit" type="button">Shorten pauses</button>
+      </div>
+      <p id="idle-info" class="note"></p>
+    </section>
+
+    <section>
+      <h2>Secrets</h2>
+      <label class="wide">Also look for these words, one per line
+        <textarea id="words" rows="2" spellcheck="false" autocomplete="off" placeholder="customer or host names"></textarea>
+      </label>
+      <div class="row"><button id="scan" type="button">Scan again</button></div>
+      <p id="scan-info" class="note" role="status"></p>
+      <ul id="findings" class="findings"></ul>
+      <div class="row">
+        <button id="redact" type="button" class="danger" hidden>Replace selected</button>
+        <button id="drop-input" type="button" hidden>Remove typed input</button>
+      </div>
+      <p class="note">This looks for known patterns and can miss secrets. Watch the recording before you share it, and replace any key that was shown.</p>
+    </section>
+
+    <section>
+      <h2>Markers</h2>
+      <ul id="markers" class="markers"></ul>
+      <p id="no-markers" class="note">No markers yet.</p>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <p>Your recording stays in this browser. Nothing is uploaded.</p>
+  <p><a href="https://github.com/ragnar-lothbrok/castcut">Source and command line tool</a></p>
+</footer>
+
+<dialog id="export-dialog" aria-labelledby="export-title">
+  <form method="dialog">
+    <h2 id="export-title">Export</h2>
+    <label class="wide">Title <input id="title" type="text" autocomplete="off"></label>
+    <fieldset>
+      <legend>File type</legend>
+      <label><input type="radio" name="kind" value="3"> .cast version 3 <span class="note">asciinema 3.0 and later</span></label>
+      <label><input type="radio" name="kind" value="2"> .cast version 2 <span class="note">works with older tools</span></label>
+      <label><input type="radio" name="kind" value="html"> Web page <span class="note">one HTML file with a player inside</span></label>
+    </fieldset>
+    <p id="export-check" class="check"></p>
+    <div class="row end">
+      <button value="cancel">Cancel</button>
+      <button id="download" type="button" class="primary">Download</button>
+    </div>
+  </form>
+</dialog>
+<div id="drop" class="drop" hidden>Drop a .cast file to open it</div>
+</body>
+</html>

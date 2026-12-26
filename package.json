@@ -1,0 +1,53 @@
+{
+  "name": "castcut",
+  "version": "0.1.0",
+  "description": "Browser editor for asciinema recordings that can also find and remove secrets",
+  "license": "MIT",
+  "author": "Raghunandan Gupta",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ragnar-lothbrok/castcut.git"
+  },
+  "homepage": "https://ragnar-lothbrok.github.io/castcut/",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/core/index.js",
+  "types": "./dist/core/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    }
+  },
+  "bin": {
+    "castcut": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.build.json",
+    "build:site": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "sample": "node scripts/make-sample.mjs",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/headless": "^6.0.0",
+    "asciinema-player": "^3.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@xterm/xterm": "^6.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
