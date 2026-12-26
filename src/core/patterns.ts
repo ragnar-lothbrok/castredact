@@ -47,7 +47,7 @@ export const PATTERNS: Pattern[] = [
     id: 'assignment',
     label: 'Password or key setting',
     regex:
-      /(?!tokeniz|\w{1,20}-stdin)(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|auth[_-]?key|credentials?)[A-Za-z0-9_-]{0,20}["']?(?:\s{0,3}[:=]\s{0,3}|(?<=--[a-z-]{0,40})\s)["']?([^\s"'`,;\x01]{4,500})/dgi,
+      /(?!tokeniz|\w{1,20}-stdin)(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key|auth[_-]?key|credentials?)[A-Za-z0-9_-]{0,20}["']?(?:[ \t]{0,3}[:=][ \t]{0,3}|(?<=--[a-z-]{0,40})[ \t])["']?([^\s"'`,;\x01]{4,500})/dgi,
     random: false,
     accept: (v, text, i) =>
       !placeholder.test(v) &&

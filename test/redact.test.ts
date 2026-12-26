@@ -45,7 +45,7 @@ describe('patterns', () => {
     expect(f.map((x) => x.value)).toEqual(['not-a-real-one', 'fakefake99', 'fake-flag-value', 'fake-bearer-value', 'fake-pw-1']);
   });
   it('leaves ordinary text alone', () => {
-    const c = make([[1, 'o', 'export TOKEN=$MY_TOKEN\r\npassword: ********\r\ngit clone git@github.com:a/b.git\r\nnpm i lodash@4.17.21\r\ntokens: 12\r\nmax_tokens=4096\r\nconst token = getToken()\r\napi_key=os.environ["X"]\r\ntokenizer: whitespace\r\nlogin --password-stdin registry\r\ncommit 3f786850e387550fdab836ed7e6dc881de23001b\r\n']], wide);
+    const c = make([[1, 'o', 'export TOKEN=$MY_TOKEN\r\npassword: ********\r\ngit clone git@github.com:a/b.git\r\nnpm i lodash@4.17.21\r\ntokens: 12\r\nmax_tokens=4096\r\nconst token = getToken()\r\napi_key=os.environ["X"]\r\ntokenizer: whitespace\r\nlogin --password-stdin registry\r\nPassword: \r\nhello there\r\ncommit 3f786850e387550fdab836ed7e6dc881de23001b\r\n']], wide);
     expect(scan(c)).toEqual([]);
   });
 });
