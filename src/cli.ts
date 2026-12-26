@@ -17,6 +17,8 @@ Use - as the file to read standard input. Without -o the result goes to standard
 Options for every command
   -o, --output <file>    where to write the result
   -f, --format <2|3>     asciicast version to write (default: same as the input)
+  -h, --help             show this text
+      --version          show the version of castredact
 
 Options for trim (all times are in seconds of the original recording)
   --start <time>         remove everything before this time
@@ -36,6 +38,11 @@ Options for scrub
 
 Pattern matching can miss secrets. Watch the result before you share it, and
 replace any key that was ever shown in a recording.
+
+Exit codes
+  0  done, or nothing found with --check
+  1  --check found something, or a second scan of the scrubbed result still did
+  2  the options or the recording could not be used
 `;
 
 class UsageError extends Error {}
@@ -101,6 +108,7 @@ async function main(argv: string[]): Promise<number> {
     const start = seconds(v.start, '--start') ?? 0;
     const end = seconds(v.end, '--end') ?? Infinity;
     if (end <= start) throw new UsageError('--end must be later than --start');
+    if (start >= before) throw new UsageError(`--start is after the end of the recording, which is ${before.toFixed(1)}s long`);
     const steps = [
       ...(v.cut ?? []).map((s) => ({ range: range(s, '--cut'), speed: 0 })),
       ...(v.speed ?? []).map((s) => {
@@ -113,6 +121,11 @@ async function main(argv: string[]): Promise<number> {
       if (i && s.range[1] > steps[i - 1].range[0]) throw new UsageError('--cut and --speed ranges must not overlap');
       if (s.range[0] < start || s.range[1] > end) throw new UsageError('--cut and --speed ranges must be between --start and --end');
     });
+    for (const s of steps) {
+      const name = `${s.speed ? '--speed' : '--cut'} ${s.range.join('-')}`;
+      if (s.range[0] >= before) throw new UsageError(`${name} is after the end of the recording, which is ${before.toFixed(1)}s long`);
+      if (s.range[1] > before) say(`Note: ${name} goes past the end of the recording, so it stops at ${before.toFixed(1)}s.`);
+    }
     const methods = new Set<string>();
     // Working from the end keeps the earlier times valid.
     if (end < before) ({ cast } = await trim(cast, 0, end, mode));

@@ -35,28 +35,59 @@ In the browser: open the page, choose **Open file** or drop a `.cast` file on it
 | M | Add a marker |
 | Ctrl/Cmd + Z, Shift + Ctrl/Cmd + Z | Undo, redo |
 
-On the command line, with Node.js 20 or later. castredact is not on npm, but npm can install it from this repository:
+### On the command line
+
+You need Node.js 20 or later. castredact is not on npm, so `npx` fetches it from this repository. The first run takes a little longer, because it is built on your computer.
+
+To try it, get the sample recording:
 
 ```sh
-npm install --global github:ragnar-lothbrok/castredact
+curl -L -o demo.cast https://raw.githubusercontent.com/ragnar-lothbrok/castredact/main/examples/deploy-demo.cast
 ```
 
 ```sh
 # Replace secrets, and also the name "Acme Corp"
-castredact scrub demo.cast -o clean.cast --word "Acme Corp"
+npx --yes github:ragnar-lothbrok/castredact scrub demo.cast -o clean.cast --word "Acme Corp"
 
 # Only report. Exits with 1 if something is found, which is handy in CI
-castredact scrub demo.cast --check
+npx --yes github:ragnar-lothbrok/castredact scrub demo.cast --check
 
-# Remove 10s to 25s, play 40s to 60s four times faster, and shorten pauses to 1.5s
-castredact trim demo.cast -o short.cast --cut 10-25 --speed 40-60=4 --idle 1.5
+# Remove 10s to 25s, play 30s to 45s four times faster, and shorten pauses to 1.5s
+npx --yes github:ragnar-lothbrok/castredact trim demo.cast -o short.cast --cut 10-25 --speed 30-45=4 --idle 1.5
 
 # Convert to version 2, or make a web page
-castredact trim demo.cast -o v2.cast --format 2
-castredact html clean.cast -o demo.html
+npx --yes github:ragnar-lothbrok/castredact trim demo.cast -o v2.cast --format 2
+npx --yes github:ragnar-lothbrok/castredact html clean.cast -o demo.html
 ```
 
-`castredact --help` lists every option. In reports, only the first four characters of a long value are shown.
+`npm install --global` does not work with the address of this repository, because npm then leaves out the compiler that builds castredact. If you use it often, clone the repository, run `npm ci`, and call `node dist/cli.js` instead of the `npx` part.
+
+| Command | Option | What it does |
+| --- | --- | --- |
+| all | `-o`, `--output <file>` | Where to write the result. Without it, the result goes to standard output |
+| all | `-f`, `--format <2\|3>` | asciicast version to write. The default is the version of the input. It has no effect with `html` or `--check` |
+| all | `-h`, `--help` and `--version` | Show the help or the version |
+| `trim` | `--start <time>`, `--end <time>` | Remove everything before or after this time |
+| `trim` | `--cut <from-to>` | Remove a part. Can be repeated |
+| `trim` | `--speed <from-to=n>` | Play a part `n` times faster. Can be repeated |
+| `trim` | `--idle <seconds>` | Shorten longer pauses to this |
+| `trim` | `--mode <mode>` | What to do with the output inside a cut. `snapshot` replaces it with a picture of the screen, `replay` keeps it and plays it in an instant, and `auto` (the default) uses a snapshot unless the screen would look different |
+| `scrub` | `-w`, `--word <text>` | Also remove this word or phrase. Can be repeated |
+| `scrub` | `--skip <kind>` | Leave out a kind of secret, such as `email`. Can be repeated |
+| `scrub` | `--kinds` | List the kinds that `--skip` accepts. Needs no file |
+| `scrub` | `--mask <char>` | Character to write instead: `*` (the default), `•`, `█` or `░` |
+| `scrub` | `--drop-input` | Remove everything that was typed (input events) |
+| `scrub` | `--check` | Only report, and write nothing |
+
+All times are in seconds of the original recording, also when you combine several options. Use `-` as the file name to read from standard input.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done, or `--check` found nothing |
+| 1 | `--check` found something, or a second scan of the scrubbed result still did. In the second case the file is written, so check it before you use it |
+| 2 | The options or the recording could not be used |
+
+In reports, only the first four characters of a long value are shown.
 
 ## What the secret finder looks for
 
@@ -101,19 +132,27 @@ Header fields and event types that castredact does not know are kept. Converting
 
 The core has no user interface code and works in Node.js and in browsers.
 
-```ts
+```sh
+npm install github:ragnar-lothbrok/castredact
+```
+
+```js
+// example.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
 import { cut, limitIdle, parseCast, redact, serializeCast } from 'castredact';
 
-let cast = parseCast(text);
+let cast = parseCast(readFileSync('demo.cast', 'utf8'));
 cast = (await cut(cast, 10, 25)).cast;
 cast = limitIdle(cast, 2);
 const result = redact(cast, { words: ['Acme Corp'] });
-if (result.remaining.length === 0) save(serializeCast(result.cast, 3));
+if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(result.cast, 3));
 ```
 
 ## Work on castredact
 
 ```sh
+git clone https://github.com/ragnar-lothbrok/castredact.git
+cd castredact
 npm ci
 npm test
 npm run dev         # the editor, on a local address

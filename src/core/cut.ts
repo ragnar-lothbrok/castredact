@@ -29,6 +29,7 @@ export interface CutResult {
  */
 export async function cut(cast: Cast, from: number, to: number, mode: CutMode = 'auto'): Promise<CutResult> {
   if (!(from >= 0) || !(to > from)) throw new RangeError('The range must start at 0 or later and end after it starts.');
+  if (from > duration(cast)) return { cast, method: 'none', exact: true };
   const before = cast.events.filter((e) => e.time < from);
   const removed = cast.events.filter((e) => e.time >= from && e.time < to);
   const after = cast.events.filter((e) => e.time >= to);

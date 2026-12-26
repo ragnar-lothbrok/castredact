@@ -130,6 +130,10 @@ describe('cutting', () => {
     expect(r.method).toBe('trim');
     expect(r.cast.events.map((e) => [e.time, e.code])).toEqual([[1, 'o'], [2, 'o'], [2.5, 'x']]);
   });
+  it('changes nothing when the range is after the end', async () => {
+    const c = make([[1, 'o', 'a'], [5, 'x', '0']]);
+    expect((await cut(c, 100, 120)).cast).toEqual(c);
+  });
   it('keeps only a middle part', async () => {
     const c = make(cases['cursor moves and erasing']);
     const r = await trim(c, 2, 3.5);
