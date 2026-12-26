@@ -553,7 +553,15 @@ input('title').addEventListener('input', checkExport);
 input('title').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') e.preventDefault();
 });
-click('download', () => void download().catch((e: Error) => say(e.message, true)));
+click('download', () => {
+  button('download').disabled = true;
+  download()
+    .catch((e: Error) => {
+      $('export-check').classList.add('warn');
+      $('export-check').textContent = `The file could not be saved. ${e.message}`;
+    })
+    .finally(() => (button('download').disabled = false));
+});
 for (const id of ['from', 'to']) {
   input(id).addEventListener('change', () => {
     const a = input('from').valueAsNumber;
