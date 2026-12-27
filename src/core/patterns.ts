@@ -16,6 +16,26 @@ export const REWIND = '\x01';
 
 const placeholder = /^(?:[*•█░.xX-]+|\$.*|<.*>?|\{\{?.*|%.*%|null|none|true|false|undefined|string|required|optional)$/i;
 
+/**
+ * True for text that looks like a generated key and not like a name, a path or a hash.
+ * It needs small letters, capital letters and digits, and must not be made of words.
+ */
+export function looksRandom(value: string): boolean {
+  const v = value.replace(/=+$/, '');
+  if (!/[a-z]/.test(v) || !/[A-Z]/.test(v) || (v.match(/\d/g) ?? []).length < 2) return false;
+  // Names such as my_long_function_name2 or src/Core/Parser2 are words joined by separators.
+  const parts = v.split(/[/_+-]/).filter((p) => p.length >= 3);
+  if (parts.length > 1 && parts.every((p) => /^(?:[A-Z]?[a-z]+|[A-Z]+|\d+|[A-Z]?[a-z]+\d{1,2}|v?\d+)$/.test(p))) return false;
+  // Names such as handleHttpRequest2Response are mostly runs of small letters.
+  const wordy = (v.match(/[a-z]{4,}/g) ?? []).join('').length;
+  if (wordy >= v.length / 2) return false;
+  const counts = new Map<string, number>();
+  for (const ch of v) counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  let entropy = 0;
+  for (const n of counts.values()) entropy -= (n / v.length) * Math.log2(n / v.length);
+  return entropy >= 3.8;
+}
+
 export const PATTERNS: Pattern[] = [
   {
     id: 'private-key',
@@ -64,6 +84,25 @@ export const PATTERNS: Pattern[] = [
     // "git@host" is a login name, and "user:password@host" is found by the URL rule.
     accept: (v, text, i) => !v.startsWith('git@') && !/:\/\/[^\s@/]*:[^\s@/]*$/.test(text.slice(Math.max(0, i - 120), i)),
   },
+  {
+    // Off unless asked for, because it also matches build ids and other harmless values.
+    id: 'random-string',
+    label: 'Long random-looking text',
+    regex: /(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_-]{20,}={0,2}(?![A-Za-z0-9+/_=-])/dg,
+    random: true,
+    accept: looksRandom,
+  },
+];
+
+/** Kinds that are only looked for when the scan options ask for them. */
+export const OPTIONAL_KINDS = ['random-string'];
+
+/** Every kind of finding, for settings and the --skip option. */
+export const KINDS: { id: string; label: string }[] = [
+  ...PATTERNS.map(({ id, label }) => ({ id, label })),
+  { id: 'hidden-prompt', label: 'Typed at a password prompt' },
+  { id: 'env', label: 'Environment variable with a secret name' },
+  { id: 'clipboard', label: 'Text sent to the clipboard' },
 ];
 
 /** Environment variables whose whole value is hidden because of their name. */

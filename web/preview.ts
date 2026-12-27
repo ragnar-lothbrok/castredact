@@ -51,6 +51,15 @@ export class Preview {
     if (size !== this.term.options.fontSize) this.term.options.fontSize = size;
   }
 
+  /** The text the reader has selected on the screen with the mouse. */
+  selection(): string {
+    return this.term?.getSelection() ?? '';
+  }
+
+  clearSelection() {
+    this.term?.clearSelection();
+  }
+
   /** Ask for a position. If several requests come in while drawing, only the last one counts. */
   show(time: number) {
     this.wanted = time;

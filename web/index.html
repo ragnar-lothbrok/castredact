@@ -75,12 +75,30 @@
       <label class="wide">Also look for these words, one per line
         <textarea id="words" rows="2" spellcheck="false" autocomplete="off" placeholder="customer or host names"></textarea>
       </label>
-      <div class="row"><button id="scan" type="button">Scan again</button></div>
+      <details id="kinds">
+        <summary>What to look for</summary>
+        <ul id="kind-list" class="kinds"></ul>
+      </details>
+      <div class="row">
+        <button id="scan" type="button">Scan again</button>
+        <button id="review" type="button" hidden>Review one by one</button>
+      </div>
       <p id="scan-info" class="note" role="status"></p>
       <ul id="findings" class="findings"></ul>
       <div class="row">
         <button id="redact" type="button" class="danger" hidden>Replace selected</button>
         <button id="drop-input" type="button" hidden>Remove typed input</button>
+      </div>
+      <p id="allow-info" class="note" hidden><span></span> <button id="allow-clear" type="button">List again</button></p>
+      <h3>Hide something by hand</h3>
+      <p class="note">For a secret that has no known shape: select it in the preview with the mouse, then choose the button. It is replaced everywhere it appears.</p>
+      <div class="row"><button id="hide-selection" type="button">Hide selected text</button></div>
+      <h3>Settings file</h3>
+      <p class="note">Your words, what to look for and the values marked as not a secret can be kept in a file named <code>castredact.json</code>. The command line tool reads the same file. Nothing is remembered by this page after you close it.</p>
+      <div class="row">
+        <button id="settings-open" type="button">Open settings</button>
+        <button id="settings-save" type="button">Save settings</button>
+        <input id="settings-file" type="file" accept=".json,application/json" hidden>
       </div>
       <p class="note">This looks for known patterns and can miss secrets. Watch the recording before you share it, and replace any key that was shown.</p>
     </section>
@@ -107,11 +125,30 @@
       <label><input type="radio" name="kind" value="3"> .cast version 3 <span class="note">asciinema 3.0 and later</span></label>
       <label><input type="radio" name="kind" value="2"> .cast version 2 <span class="note">works with older tools</span></label>
       <label><input type="radio" name="kind" value="html"> Web page <span class="note">one HTML file with a player inside</span></label>
+      <label><input type="radio" name="kind" value="svg"> Animated picture <span class="note">one SVG file that plays by itself</span></label>
     </fieldset>
     <p id="export-check" class="check"></p>
     <div class="row end">
       <button value="cancel">Cancel</button>
       <button id="download" type="button" class="primary">Download</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="review-dialog" aria-labelledby="review-title">
+  <form method="dialog">
+    <h2 id="review-title">Review one by one</h2>
+    <p id="review-count" class="note" role="status"></p>
+    <p id="review-what"></p>
+    <div id="review-screens" class="compare">
+      <div><h3>Now</h3><pre id="review-before"></pre></div>
+      <div><h3>After replacing</h3><pre id="review-after"></pre></div>
+    </div>
+    <p id="review-note" class="note"></p>
+    <div class="row end">
+      <button value="cancel">Close</button>
+      <button id="review-skip" type="button">Skip</button>
+      <button id="review-allow" type="button">Not a secret</button>
+      <button id="review-replace" type="button" class="danger">Replace</button>
     </div>
   </form>
 </dialog>

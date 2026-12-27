@@ -16,7 +16,11 @@ More to read: [overview](https://ragnar-lothbrok.github.io/castredact/docs/), [c
 - Shows a preview and a timeline. You can cut a part out, keep only a part, change the speed of a part, shorten long pauses, and add, move, rename or remove markers. Every edit can be undone.
 - Keeps the screen right after a cut. Text printed before a cut decides what the later screen looks like, so castredact puts a snapshot of the screen at the cut and checks it by playing both versions to the end.
 - Finds likely secrets, even when they were typed one key at a time, split by colour codes or wrapped over two lines.
+- Lets you hide text by hand: select it in the preview and it is replaced everywhere it appears.
+- Lets you go through the findings one by one, with the screen before and after, and mark the ones that are not secrets.
+- Keeps your words, the kinds to skip and the values that are not secrets in one settings file, which the editor and the command line tool both read.
 - Saves a web page with the player inside, as one HTML file that works offline.
+- Saves an animated SVG picture, for a README or a chat that cannot show a player.
 
 ## Please read this before you share a recording
 
@@ -71,6 +75,9 @@ npx --yes github:ragnar-lothbrok/castredact trim demo.cast -o short.cast --cut 1
 # Convert to version 2, or make a web page
 npx --yes github:ragnar-lothbrok/castredact trim demo.cast -o v2.cast --format 2
 npx --yes github:ragnar-lothbrok/castredact html clean.cast -o demo.html
+
+# Make an animated picture
+npx --yes github:ragnar-lothbrok/castredact svg clean.cast -o demo.svg
 ```
 
 `npm install --global` does not work with the address of this repository, because npm then leaves out the compiler that builds castredact. If you use it often, clone the repository, run `npm ci`, and call `node dist/cli.js` instead of the `npx` part.
@@ -91,6 +98,11 @@ npx --yes github:ragnar-lothbrok/castredact html clean.cast -o demo.html
 | `scrub` | `--mask <char>` | Character to write instead: `*` (the default), `•`, `█` or `░` |
 | `scrub` | `--drop-input` | Remove everything that was typed (input events) |
 | `scrub` | `--check` | Only report, and write nothing |
+| `scrub` | `--allow <text>` | A value that is not a secret. It is not reported and not replaced. Can be repeated |
+| `scrub` | `--random` | Also flag long random-looking text that matches no known format. Finds more, and more that is harmless |
+| `scrub` | `--settings <file>` | Read words, kinds to skip and allowed values from this file. Without it, `castredact.json` in the current folder is used when there is one |
+| `scrub` | `--no-settings` | Do not read `castredact.json` |
+| `svg` | `--fps <number>` | Most pictures per second, from 0.5 to 30. The default is 10. Lower gives a smaller file |
 
 All times are in seconds of the original recording, also when you combine several options. Use `-` as the file name to read from standard input.
 
@@ -101,6 +113,30 @@ All times are in seconds of the original recording, also when you combine severa
 | 2 | The options or the recording could not be used |
 
 In reports, only the first four characters of a long value are shown.
+
+### The settings file
+
+Put a file named `castredact.json` in the folder where you run castredact, and `scrub` uses it. The editor opens and saves the same file with **Open settings** and **Save settings**. Every entry can be left out.
+
+```json
+{
+  "words": ["Acme Corp", "db-internal-7"],
+  "skip": ["email"],
+  "allow": ["public-demo-value"],
+  "random": false
+}
+```
+
+- `words`: extra words or phrases to replace.
+- `skip`: kinds of secret to leave alone. `castredact --kinds` lists them.
+- `allow`: values that were checked and are not secrets. A value is only left alone when it matches a finding exactly.
+- `random`: `true` to also flag long random-looking text.
+
+Options on the command line are added to the file. An entry that castredact does not know stops it with exit code 2, so a typing mistake cannot switch a check off without anyone noticing. Do not put real secrets in `words`: to hide one secret in one recording, use **Hide selected text** in the editor or `--word` on the command line.
+
+### Animated picture
+
+`castredact svg` and the **Animated picture** choice in the Export dialog write one SVG file that plays by itself and loops. It needs no script, so it works in a README. Changes that come faster than the rate are joined into one picture, and a long recording gets a lower rate so the file stays small. The cursor is not drawn, there is no pause button, and the text uses the reader's own monospace font, so it can look a little different from the terminal.
 
 ## Run it locally
 
@@ -182,7 +218,8 @@ Header fields and event types that castredact does not know are kept. Converting
 - Cuts are checked with xterm.js. Other players can draw unusual output differently.
 - Markers and typed input inside a cut are removed with it.
 - The whole file is held in memory. Recordings of a few megabytes are fine; very large ones will be slow.
-- There is no GIF or video export.
+- There is no GIF or video export. The animated SVG picture is the nearest thing.
+- Long random-looking text is only flagged when you ask for it, and it still misses keys that are short or have no capital letters or digits.
 
 ## Use it as a library
 
@@ -229,6 +266,20 @@ npm run sample      # write the sample recording again
 The tests compare screens cell by cell with a terminal that has no display (`@xterm/headless`). All secrets in the tests and the sample are made up, and so is everything else in the sample: the shop, the host names and the keys.
 
 Changes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to set up, what the tests cover and what a change needs.
+
+## Decisions made for the owner to confirm
+
+These were chosen on the cautious side and are easy to change.
+
+| Decision | What was chosen | Why | Where to change it |
+| --- | --- | --- | --- |
+| Is long random-looking text flagged by default? | No. It is on with `--random`, `"random": true` or a tick in the editor | It also matches build ids and other harmless values, and a `--check` in CI that fails for those gets switched off | `OPTIONAL_KINDS` in `src/core/patterns.ts` |
+| Animated SVG or GIF first? | SVG. GIF is not built | SVG needs no new library, stays sharp and is small. GIF needs an image encoder and fonts drawn to pixels | `src/core/svg.ts` |
+| Name and format of the settings file | `castredact.json`, plain JSON with `words`, `skip`, `allow` and `random` | JSON needs no new library and the browser can read and write it | `src/core/settings.ts` |
+| Is `castredact.json` used without being asked for? | Yes, when it is in the current folder. A line on standard error says so, and `--no-settings` turns it off | A team gets the same result in CI and on every computer without extra options | `src/cli.ts` |
+| Where does the editor remember values marked "not a secret"? | Only in the open page, until you save the settings file yourself | The editor stores nothing in the browser today, and that promise is kept | `web/main.ts` |
+| Does text hidden by hand go into the word list? | No | Otherwise a real secret would be written into a settings file that gets shared | `hideSelection` in `web/main.ts` |
+| Default rate of the animated picture | 10 pictures a second, 1,200 pictures at most, 2 seconds on the last one before it starts again | Smooth enough for typing, and the sample stays under 100 kB | `src/core/svg.ts` |
 
 ## Similar tools
 

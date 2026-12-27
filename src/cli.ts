@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { conversionNotes, cut, duration, limitIdle, parseCast, PATTERNS, redact, removeInput, serializeCast, setSpeed, toHtml, trim, type Cast, type CastVersion, type CutMode, type Finding } from './core/index.js';
+import {
+  conversionNotes, cut, duration, emptySettings, KINDS, limitIdle, mergeSettings, parseCast, parseSettings, redact, removeInput, serializeCast, setSpeed, SETTINGS_FILE, SettingsError,
+  toHtml, toScanOptions, toSvg, trim, type Cast, type CastVersion, type CutMode, type Finding,
+} from './core/index.js';
 
 const HELP = `castredact - edit asciinema recordings and remove secrets from them
 
@@ -11,6 +14,7 @@ Usage
   castredact trim <file> [options]     cut, speed up and shorten pauses
   castredact scrub <file> [options]    find secrets and replace them
   castredact html <file> [options]     write a web page that plays the recording
+  castredact svg <file> [options]      write an animated picture of the recording
 
 Use - as the file to read standard input. Without -o the result goes to standard output.
 
@@ -35,6 +39,16 @@ Options for scrub
   --drop-input           remove everything that was typed (input events)
   --check                only report. Exits with 1 when something is found
   --kinds                list the kinds of secret
+  --allow <text>         a value that is not a secret, can be repeated
+  --random               also flag long random-looking text. Finds more, and
+                         more that is harmless
+  --settings <file>      read words, kinds to skip and allowed values from this
+                         file (default: castredact.json in the current folder,
+                         when there is one)
+  --no-settings          do not read castredact.json
+
+Options for svg
+  --fps <number>         most pictures per second, 0.5 to 30 (default: 10)
 
 Pattern matching can miss secrets. Watch the result before you share it, and
 replace any key that was ever shown in a recording.
@@ -74,6 +88,7 @@ async function main(argv: string[]): Promise<number> {
       output: { type: 'string', short: 'o' }, format: { type: 'string', short: 'f' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' },
       start: { type: 'string' }, end: { type: 'string' }, cut: { type: 'string', multiple: true }, speed: { type: 'string', multiple: true }, idle: { type: 'string' }, mode: { type: 'string' },
       word: { type: 'string', short: 'w', multiple: true }, skip: { type: 'string', multiple: true }, mask: { type: 'string' }, 'drop-input': { type: 'boolean' }, check: { type: 'boolean' }, kinds: { type: 'boolean' },
+      allow: { type: 'string', multiple: true }, random: { type: 'boolean' }, settings: { type: 'string' }, 'no-settings': { type: 'boolean' }, fps: { type: 'string' },
     },
   });
   const require = createRequire(import.meta.url);
@@ -81,7 +96,7 @@ async function main(argv: string[]): Promise<number> {
     console.log((require('../package.json') as { version: string }).version);
     return 0;
   }
-  const kinds = [...PATTERNS.map((p) => [p.id, p.label]), ['hidden-prompt', 'Typed at a password prompt'], ['env', 'Environment variable with a secret name'], ['clipboard', 'Text sent to the clipboard']];
+  const kinds = KINDS.map((k) => [k.id, k.id === 'random-string' ? `${k.label} (only with --random)` : k.label]);
   if (v.kinds) {
     for (const [id, label] of kinds) console.log(id.padEnd(18) + label);
     return 0;
@@ -91,7 +106,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(HELP);
     return v.help ? 0 : 2;
   }
-  if (!['trim', 'scrub', 'html'].includes(command)) throw new UsageError(`unknown command "${command}"`);
+  if (!['trim', 'scrub', 'html', 'svg'].includes(command)) throw new UsageError(`unknown command "${command}"`);
   if (!file || positionals.length > 2) throw new UsageError('give one recording to work on');
   if (v.format && v.format !== '2' && v.format !== '3') throw new UsageError('--format must be 2 or 3');
   if (v.mode && !['auto', 'snapshot', 'replay'].includes(v.mode)) throw new UsageError('--mode must be auto, snapshot or replay');
@@ -151,7 +166,26 @@ async function main(argv: string[]): Promise<number> {
 
   if (command === 'scrub') {
     if (v['drop-input']) cast = removeInput(cast);
-    const options = { words: v.word, skip: v.skip, mask: v.mask };
+    if (v.settings && v['no-settings']) throw new UsageError('use --settings or --no-settings, not both');
+    const path = v.settings ?? (!v['no-settings'] && existsSync(SETTINGS_FILE) ? SETTINGS_FILE : undefined);
+    let settings = emptySettings();
+    if (path) {
+      let text: string;
+      try {
+        text = readFileSync(path, 'utf8');
+      } catch {
+        throw new UsageError(`the settings file ${path} could not be read`);
+      }
+      try {
+        settings = parseSettings(text);
+      } catch (e) {
+        if (e instanceof SettingsError) throw new UsageError(`${path}: ${e.message}`);
+        throw e;
+      }
+      say(`Using settings from ${path}.`);
+    }
+    settings = mergeSettings(settings, { words: v.word, skip: v.skip, allow: v.allow, random: v.random });
+    const options = { ...toScanOptions(settings), mask: v.mask };
     const r = redact(cast, options);
     if (v.check) {
       say(r.removed.length ? `Found ${r.removed.length}:` : 'Nothing found. Pattern matching can miss secrets, so still watch the recording.');
@@ -169,7 +203,14 @@ async function main(argv: string[]): Promise<number> {
   }
 
   for (const note of [...cast.warnings, ...conversionNotes(cast, format)]) say(`Note: ${note}`);
-  if (command === 'html') {
+  if (command === 'svg') {
+    const fps = v.fps === undefined ? undefined : Number(v.fps);
+    if (fps !== undefined && !(fps >= 0.5 && fps <= 30)) throw new UsageError(`--fps needs a number from 0.5 to 30, not "${v.fps}"`);
+    const r = await toSvg(cast, { fps });
+    if (fps !== undefined ? r.fps < fps : r.fps < 10) say(`Note: the recording is long, so the picture changes ${r.fps} times a second at most.`);
+    say(`${r.frames} pictures, ${(Buffer.byteLength(r.svg) / 1024).toFixed(0)} kB`);
+    write(r.svg);
+  } else if (command === 'html') {
     const root = dirname(dirname(require.resolve('asciinema-player')));
     const read = (p: string) => readFileSync(join(root, p), 'utf8');
     write(toHtml(cast, { js: read('dist/bundle/asciinema-player.min.js'), css: read('dist/bundle/asciinema-player.css'), license: read('LICENSE') }));

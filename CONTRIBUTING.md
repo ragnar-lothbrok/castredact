@@ -54,7 +54,7 @@ The editor page has no automated tests. If you change it, try it by hand at a de
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core/` | The library. `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `scan.ts` finds and replaces secrets with the help of `grid.ts` (a small terminal model) and `patterns.ts` (the list of patterns) |
+| `src/core/` | The library. `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `settings.ts` reads the settings file, `svg.ts` draws the animated picture, `scan.ts` finds and replaces secrets with the help of `grid.ts` (a small terminal model) and `patterns.ts` (the list of patterns) |
 | `src/cli.ts` | The command line tool |
 | `web/` | The editor page |
 | `docs/` | The documentation pages: plain HTML and CSS, no build step |

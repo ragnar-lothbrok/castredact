@@ -113,3 +113,16 @@ fieldset { display: grid; gap: 8px; margin: 0; padding: 10px 14px; border: 1px s
   .actions button { padding-inline: 8px; }
   input, select, textarea { font-size: 16px !important; }
 }
+
+.panel h3, dialog h3 { margin: 16px 0 4px; font-size: 14px; }
+details#kinds { margin: 8px 0; }
+details#kinds summary { cursor: pointer; }
+.kinds { margin: 6px 0; padding: 0; list-style: none; }
+.kinds label { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 14px; }
+#allow-info button { min-height: 28px; padding: 2px 8px; font-size: 13px; }
+#review-dialog { width: min(760px, calc(100vw - 32px)); }
+#review-what code { overflow-wrap: anywhere; color: var(--cut); }
+.compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+dialog form > * { min-width: 0; }
+.compare h3 { margin: 0 0 4px; }
+.compare pre { margin: 0; padding: 8px; overflow-x: auto; background: #14181d; color: #dfe5ea; border-radius: 6px; font: 12.5px/1.45 ui-monospace, Menlo, Consolas, monospace; min-height: 1.45em; }

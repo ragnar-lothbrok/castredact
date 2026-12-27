@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as core from '../src/core/index.js';
-import { PATTERNS } from '../src/core/index.js';
+import { KINDS } from '../src/core/index.js';
 
 const read = (name: string) => readFileSync(name, 'utf8');
 const pages = readdirSync('docs').filter((f) => f.endsWith('.html'));
@@ -19,7 +19,8 @@ describe('documentation pages', () => {
 
   it('name every kind of secret', () => {
     const page = read('docs/cli.html');
-    for (const id of [...PATTERNS.map((p) => p.id), 'hidden-prompt', 'env', 'clipboard']) expect(page, id).toContain(`<code>${id}</code>`);
+    expect(KINDS.length).toBeGreaterThan(12);
+    for (const { id } of KINDS) expect(page, id).toContain(`<code>${id}</code>`);
   });
 
   it('name everything the library exports', () => {
@@ -29,6 +30,14 @@ describe('documentation pages', () => {
     expect(names.size).toBeGreaterThan(30);
     const page = read('docs/api.html');
     for (const name of names) expect(page, name).toMatch(new RegExp(`<code>[^<]*\\b${name}\\b`));
+  });
+
+  it('show the same settings file as the README, and it is one that works', () => {
+    const fromReadme = read('README.md').split('### The settings file')[1].match(/```json\n([\s\S]*?)```/)![1].trim();
+    const fromPage = read('docs/cli.html').split('<h3 id="settings">')[1].match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)![1].trim();
+    expect(fromPage).toBe(fromReadme);
+    expect(core.parseSettings(fromReadme)).toEqual({ words: ['Acme Corp', 'db-internal-7'], skip: ['email'], allow: ['public-demo-value'], random: false });
+    for (const key of Object.keys(core.emptySettings())) expect(fromReadme, key).toContain(`"${key}"`);
   });
 
   it('give the same steps to run it locally as the README', () => {

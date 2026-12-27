@@ -34,6 +34,10 @@ castredact scrub demo.cast --check</code></pre>
 <tr><td><code>--mask &lt;char&gt;</code></td><td>Character to write instead: <code>*</code> (the default), <code>•</code>, <code>█</code> or <code>░</code>.</td></tr>
 <tr><td><code>--drop-input</code></td><td>Remove everything that was typed (input events). The screen does not change.</td></tr>
 <tr><td><code>--check</code></td><td>Only report, and write nothing. Exits with 1 when something is found.</td></tr>
+<tr><td><code>--allow &lt;text&gt;</code></td><td>A value that is not a secret. It is not reported and not replaced. It must match a finding exactly. Can be repeated.</td></tr>
+<tr><td><code>--random</code></td><td>Also flag long random-looking text that matches no known format. Finds more, and more that is harmless.</td></tr>
+<tr><td><code>--settings &lt;file&gt;</code></td><td>Read words, kinds to skip and allowed values from this file. Without it, <code>castredact.json</code> in the current folder is used when there is one.</td></tr>
+<tr><td><code>--no-settings</code></td><td>Do not read <code>castredact.json</code>.</td></tr>
 </table></div>
 <p>Reports show only the first four characters of a long value, so the report itself is safe to keep in a build log.</p>
 
@@ -54,7 +58,25 @@ castredact scrub demo.cast --check</code></pre>
 <tr><td><code>hidden-prompt</code></td><td>What was typed at a password prompt, if the recording has typed input</td></tr>
 <tr><td><code>env</code></td><td>Environment variables in the header with names such as <code>API_TOKEN</code></td></tr>
 <tr><td><code>clipboard</code></td><td>Text that a program sent to the clipboard</td></tr>
+<tr><td><code>random-string</code></td><td>Text of 20 characters or more that looks generated: it has small letters, capital letters and digits and is not made of words. Only looked for with <code>--random</code></td></tr>
 </table></div>
+
+<h3 id="settings">The settings file</h3>
+<p>Put a file named <code>castredact.json</code> in the folder where you run castredact, and <code>scrub</code> uses it. It prints a line saying so. The editor opens and saves the same file. Every entry can be left out.</p>
+<pre><code>{
+  "words": ["Acme Corp", "db-internal-7"],
+  "skip": ["email"],
+  "allow": ["public-demo-value"],
+  "random": false
+}</code></pre>
+<div class="table"><table>
+<tr><th>Entry</th><th>What it holds</th></tr>
+<tr><td><code>words</code></td><td>Extra words or phrases to replace.</td></tr>
+<tr><td><code>skip</code></td><td>Kinds of secret to leave alone, from the list above.</td></tr>
+<tr><td><code>allow</code></td><td>Values that were checked and are not secrets.</td></tr>
+<tr><td><code>random</code></td><td><code>true</code> to also flag long random-looking text.</td></tr>
+</table></div>
+<p>Options on the command line are added to the file. An entry that castredact does not know, or a kind that does not exist, stops it with exit code 2, so a typing mistake cannot switch a check off without anyone noticing. Do not put real secrets in <code>words</code>, because the file is meant to be shared.</p>
 
 <h2 id="trim">trim</h2>
 <p>Cuts parts out, changes speed and shortens pauses. All times are in seconds of the original recording, also when you combine several options.</p>
@@ -85,11 +107,20 @@ castredact trim demo.cast -o part.cast --start 5 --end 30</code></pre>
 <p>Writes one HTML file that plays the recording. The player and its licence text are inside the file, and it loads nothing from the network.</p>
 <pre><code>castredact html clean.cast -o demo.html</code></pre>
 
+<h2 id="svg">svg</h2>
+<p>Writes one animated SVG picture that plays by itself and loops. It needs no script, so it works in a README or anywhere else a picture can be shown.</p>
+<pre><code>castredact svg clean.cast -o demo.svg</code></pre>
+<div class="table"><table>
+<tr><th>Option</th><th>What it does</th></tr>
+<tr><td><code>--fps &lt;number&gt;</code></td><td>Most pictures per second, from 0.5 to 30. The default is 10. Lower gives a smaller file.</td></tr>
+</table></div>
+<p>Changes that come faster than the rate are joined into one picture. A recording that would need more than 1,200 pictures gets a lower rate, and castredact says so. The cursor is not drawn, there is no pause button, and the text uses the reader's own monospace font. Scrub the recording first: the picture holds whatever text the recording shows.</p>
+
 <h2>Options for every command</h2>
 <div class="table"><table>
 <tr><th>Option</th><th>What it does</th></tr>
 <tr><td><code>-o</code>, <code>--output &lt;file&gt;</code></td><td>Where to write the result.</td></tr>
-<tr><td><code>-f</code>, <code>--format &lt;2|3&gt;</code></td><td>asciicast version to write. The default is the version of the input. No effect with <code>html</code> or <code>--check</code>.</td></tr>
+<tr><td><code>-f</code>, <code>--format &lt;2|3&gt;</code></td><td>asciicast version to write. The default is the version of the input. No effect with <code>html</code>, <code>svg</code> or <code>--check</code>.</td></tr>
 <tr><td><code>-h</code>, <code>--help</code></td><td>Show the help.</td></tr>
 <tr><td><code>--version</code></td><td>Show the version.</td></tr>
 </table></div>

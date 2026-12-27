@@ -1,8 +1,9 @@
 import './style.css';
 import sample from '../examples/deploy-demo.cast?raw';
 import {
-  addMarker, conversionNotes, cut, duration, History, limitIdle, listMarkers, moveMarker, parseCast, redact, removeInput, removeMarker,
-  renameMarker, scan, serializeCast, setSpeed, toHtml, trim, verify, type Cast, type CastVersion, type CutResult, type Finding,
+  addMarker, conversionNotes, cut, duration, emptySettings, History, KINDS, limitIdle, listMarkers, moveMarker, parseCast, parseSettings, redact, removeInput, removeMarker,
+  renameMarker, scan, screenAt, serializeCast, serializeSettings, SETTINGS_FILE, setSpeed, toHtml, toSvg, trim, verify, wordFromSelection,
+  type Cast, type CastVersion, type CutResult, type Finding, type ScanOptions, type Settings,
 } from '../src/core/index.js';
 import { Preview } from './preview.js';
 
@@ -30,6 +31,9 @@ const cast = () => history.value;
 const clock = (t: number) => `${Math.floor(t / 60)}:${(Math.floor((t % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const words = () => $<HTMLTextAreaElement>('words').value.split('\n').map((w) => w.trim()).filter(Boolean);
+// What to look for. Kept only while the page is open; the reader can save it to a file.
+let settings: Settings = emptySettings();
+const scanOptions = (): ScanOptions => ({ words: words(), skip: settings.skip, allow: settings.allow, random: settings.random });
 const round = (t: number) => Math.round(t * 100) / 100;
 
 function say(text: string, warn = false) {
@@ -350,8 +354,9 @@ function drawMarkers() {
 const chosen = () => findings.filter((f) => !unticked.has(f.id));
 
 function runScan() {
-  findings = scan(cast(), { words: words() });
+  findings = scan(cast(), scanOptions());
   drawFindings();
+  drawSettings();
 }
 
 function drawFindings() {
@@ -386,17 +391,19 @@ function drawFindings() {
         go.type = 'button';
         go.textContent = clock(f.firstTime);
         go.title = 'Go to where it first appears';
-        go.addEventListener('click', () => {
-          // Secrets can take a while to type, so jump to the last character near the first one.
-          const times = [...f.marks.keys()].map((slot) => slotTime(slot)).filter((t) => t >= f.firstTime! && t < f.firstTime! + 5);
-          seek(Math.max(f.firstTime!, ...times.slice(0, 5000)));
-        });
+        go.addEventListener('click', () => seek(shownAt(f)));
         li.append(go);
       }
       return li;
     }),
   );
   drawRedact();
+}
+
+/** A time at which the finding is on the screen. Secrets can take a while to type, so this is the last character near the first one. */
+function shownAt(f: Finding): number {
+  const times = [...f.marks.keys()].map((slot) => slotTime(slot)).filter((t) => t >= f.firstTime! && t < f.firstTime! + 5);
+  return Math.max(f.firstTime!, ...times.slice(0, 5000));
 }
 
 /** Text events are numbered in order, and each has one text unless its data is an object. */
@@ -407,6 +414,7 @@ function slotTime(slot: number): number {
 function drawRedact() {
   const n = chosen().length;
   button('redact').hidden = !findings.length;
+  button('review').hidden = !findings.length;
   button('redact').disabled = !n;
   button('redact').textContent = `Replace ${n === findings.length ? (n === 1 ? 'it' : `all ${n}`) : n} with ***`;
 }
@@ -414,7 +422,7 @@ function drawRedact() {
 const doRedact = () =>
   busy(() => {
     const ids = new Set(chosen().map((f) => f.id));
-    const r = redact(cast(), { words: words(), select: (f) => ids.has(f.id) });
+    const r = redact(cast(), { ...scanOptions(), select: (f) => ids.has(f.id) });
     removed = [...removed, ...r.removed];
     commit(r.cast, 'Replace secrets');
     say(
@@ -423,6 +431,146 @@ const doRedact = () =>
         : `Replaced ${plural(r.removed.length, 'secret')}. A second scan did not find ${r.removed.length === 1 ? 'it' : 'them'} again.`,
       r.remaining.length > 0,
     );
+  });
+
+// Hiding by hand ---------------------------------------------------------
+
+const hideSelection = () =>
+  busy(() => {
+    const picked = wordFromSelection(preview.selection());
+    if ('problem' in picked) return say(picked.problem, true);
+    // Only this text is looked for, and it is not added to the word list, so it does not end up in a settings file.
+    const r = redact(cast(), { words: [picked.word], skip: KINDS.map((k) => k.id), select: (f) => f.kind === 'word' });
+    if (!r.removed.length) return say('That text was not found in the recording. Select it again within one line.', true);
+    removed = [...removed, ...r.removed];
+    preview.clearSelection();
+    commit(r.cast, 'Hide selected text');
+    say(
+      r.remaining.length
+        ? 'Replaced the selected text, but a second scan still found it somewhere. Check the recording.'
+        : `Replaced the selected text everywhere it appeared (${plural(picked.word.length, 'character')}). A second scan did not find it again.`,
+      r.remaining.length > 0,
+    );
+  });
+
+// Settings ----------------------------------------------------------------
+
+function drawSettings() {
+  const n = settings.allow.length;
+  $('allow-info').hidden = !n;
+  $('allow-info').firstElementChild!.textContent = `${plural(n, 'value')} ${n === 1 ? 'is' : 'are'} marked as not a secret and no longer listed.`;
+  $('kind-list').replaceChildren(
+    ...KINDS.map((k) => {
+      const optional = k.id === 'random-string';
+      const label = document.createElement('label');
+      const tick = document.createElement('input');
+      tick.type = 'checkbox';
+      tick.checked = optional ? settings.random : !settings.skip.includes(k.id);
+      tick.addEventListener('change', () => {
+        if (optional) settings = { ...settings, random: tick.checked };
+        else settings = { ...settings, skip: tick.checked ? settings.skip.filter((id) => id !== k.id) : [...settings.skip, k.id] };
+        runScan();
+        say(findings.length ? `Found ${plural(findings.length, 'possible secret')}.` : 'Nothing found.');
+      });
+      const li = document.createElement('li');
+      label.append(tick, optional ? `${k.label} (finds more, and more that is harmless)` : k.label);
+      li.append(label);
+      return li;
+    }),
+  );
+}
+
+async function openSettings(file: File | undefined) {
+  if (!file) return;
+  try {
+    const next = parseSettings(await file.text());
+    $<HTMLTextAreaElement>('words').value = next.words.join('\n');
+    settings = { ...next, words: [] };
+    runScan();
+    say(`Using the settings from ${file.name}. Found ${plural(findings.length, 'possible secret')}.`);
+  } catch (e) {
+    say(`Could not use ${file.name}. ${(e as Error).message}`, true);
+  }
+}
+
+function save(text: string, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function saveSettings() {
+  save(serializeSettings({ ...settings, words: words() }), SETTINGS_FILE, 'application/json');
+  say(`Saved ${SETTINGS_FILE}. Keep it next to your recordings, and the command line tool will use it too.`);
+}
+
+// Review one by one ---------------------------------------------------------
+
+let reviewing: { ids: string[]; at: number; replaced: number; allowed: number; skipped: number } | undefined;
+const reviewDialog = () => $<HTMLDialogElement>('review-dialog');
+
+async function showReview() {
+  const r = reviewing;
+  if (!r) return;
+  let f: Finding | undefined;
+  // A finding can be gone by now, when replacing an earlier one also removed it.
+  while (r.at < r.ids.length && !(f = findings.find((x) => x.id === r.ids[r.at]))) r.at++;
+  if (!f) {
+    reviewing = undefined;
+    reviewDialog().close();
+    say(`Reviewed ${plural(r.ids.length, 'finding')}: replaced ${r.replaced}, marked ${r.allowed} as not a secret, skipped ${r.skipped}.`);
+    return;
+  }
+  $('review-count').textContent = `Finding ${r.at + 1} of ${r.ids.length}`;
+  const code = document.createElement('code');
+  code.textContent = f.value.replace(/\s+/g, ' ').trim().slice(0, 200);
+  $('review-what').replaceChildren(`${f.label}: `, code);
+  const after = redact(cast(), { ...scanOptions(), select: (x) => x.id === f!.id }).cast;
+  let rows: [string, string][] = [];
+  if (f.firstTime !== undefined) {
+    const time = shownAt(f);
+    const [a, b] = await Promise.all([screenAt(cast(), time), screenAt(after, time)]);
+    const [before, then] = [a.text(), b.text()];
+    a.dispose();
+    b.dispose();
+    rows = before.map((line, i): [string, string] => [line, then[i] ?? '']).filter(([x, y]) => x !== y).slice(0, 8);
+    if (reviewing !== r) return;
+  }
+  $('review-screens').hidden = !rows.length;
+  $('review-before').textContent = rows.map(([x]) => x.trimEnd()).join('\n');
+  $('review-after').textContent = rows.map(([, y]) => y.trimEnd()).join('\n');
+  $('review-note').textContent = rows.length
+    ? `Lines of the screen that change, at ${clock(shownAt(f))}. Found in: ${f.places.join(', ')}.`
+    : `It is not on the screen. Found in: ${f.places.join(', ')}.`;
+}
+
+function startReview() {
+  setPlaying(false);
+  reviewing = { ids: findings.map((f) => f.id), at: 0, replaced: 0, allowed: 0, skipped: 0 };
+  reviewDialog().showModal();
+  void showReview();
+}
+
+const review = (action: 'replace' | 'allow' | 'skip') =>
+  busy(async () => {
+    const r = reviewing;
+    const f = r && findings.find((x) => x.id === r.ids[r.at]);
+    if (!r || !f) return;
+    if (action === 'replace') {
+      const done = redact(cast(), { ...scanOptions(), select: (x) => x.id === f.id });
+      removed = [...removed, ...done.removed];
+      commit(done.cast, 'Replace secret');
+      r.replaced++;
+    } else if (action === 'allow') {
+      settings = { ...settings, allow: [...settings.allow, f.value.trim()] };
+      runScan();
+      r.allowed++;
+    } else r.skipped++;
+    r.at++;
+    await showReview();
   });
 
 // Export ----------------------------------------------------------------
@@ -435,11 +583,11 @@ function withTitle(): Cast {
 }
 
 function checkExport() {
-  const version = (kind() === 'html' ? cast().version : Number(kind())) as CastVersion;
+  const version = (kind() === 'html' || kind() === 'svg' ? cast().version : Number(kind())) as CastVersion;
   // Read back exactly what will be written, and scan that. Undo can bring a secret back,
   // so anything removed earlier is looked for again.
   const written = parseCast(serializeCast(withTitle(), version));
-  const left = verify(written, removed, { words: words() });
+  const left = verify(written, removed, scanOptions());
   const box = $('export-check');
   box.classList.toggle('warn', left.length > 0);
   box.textContent = [
@@ -464,16 +612,14 @@ async function download() {
     ]);
     text = toHtml(c, { js: js.default, css: css.default, license: license.default });
     name = `${base}.html`;
+  } else if (kind() === 'svg') {
+    text = (await toSvg(c)).svg;
+    name = `${base}.svg`;
   } else {
     text = serializeCast(c, Number(kind()) as CastVersion);
     name = `${base}-edited.cast`;
   }
-  const url = URL.createObjectURL(new Blob([text], { type: kind() === 'html' ? 'text/html' : 'application/x-asciicast' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  save(text, name, kind() === 'html' ? 'text/html' : kind() === 'svg' ? 'image/svg+xml' : 'application/x-asciicast');
   if (c !== cast()) commit(c, 'Change title');
   saved = cast();
   $<HTMLDialogElement>('export-dialog').close();
@@ -537,6 +683,23 @@ click('scan', () => {
   say(findings.length ? `Found ${plural(findings.length, 'possible secret')}.` : 'Nothing found.');
 });
 click('redact', doRedact);
+click('hide-selection', hideSelection);
+click('review', startReview);
+click('review-replace', () => review('replace'));
+click('review-allow', () => review('allow'));
+click('review-skip', () => review('skip'));
+reviewDialog().addEventListener('close', () => (reviewing = undefined));
+click('allow-clear', () => {
+  settings = { ...settings, allow: [] };
+  runScan();
+  say('Nothing is marked as not a secret any more.');
+});
+click('settings-open', () => input('settings-file').click());
+input('settings-file').addEventListener('change', () => {
+  void openSettings(input('settings-file').files?.[0]);
+  input('settings-file').value = '';
+});
+click('settings-save', saveSettings);
 click('drop-input', () => {
   commit(removeInput(cast()), 'Remove typed input');
   say('Removed everything that was recorded from the keyboard. The screen is unchanged.');

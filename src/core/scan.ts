@@ -1,6 +1,6 @@
 import { Grid, type RowText } from './grid.js';
 import { EscapeParser, charWidth } from './parser.js';
-import { PATTERNS, REWIND, SECRET_NAME, SECRET_PROMPT, type Pattern } from './patterns.js';
+import { OPTIONAL_KINDS, PATTERNS, REWIND, SECRET_NAME, SECRET_PROMPT, type Pattern } from './patterns.js';
 import { parseSize } from './size.js';
 import type { Cast, CastHeader } from './types.js';
 
@@ -9,6 +9,10 @@ export interface ScanOptions {
   words?: string[];
   /** Pattern ids to leave out, for example "email". See PATTERNS. */
   skip?: string[];
+  /** Values that are known not to be secrets. They are never reported. */
+  allow?: string[];
+  /** Also report long random-looking text that matches no known format. Gives more false matches. */
+  random?: boolean;
 }
 
 export type Place = 'screen' | 'input' | 'title or link' | 'marker' | 'header' | 'other event';
@@ -229,7 +233,7 @@ function wordPatterns(words: string[] = []): Pattern[] {
     .map((w) => ({
       id: 'word',
       label: 'Your word',
-      regex: new RegExp(w.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&').replace(/\s+/g, '\\s+'), 'dgiu'),
+      regex: new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'dgiu'),
       random: false,
     }));
 }
@@ -284,7 +288,8 @@ function sweep(text: string, f: Pick<Finding, 'kind' | 'value' | 'random'>): [nu
 }
 
 function build(cast: Cast, options: ScanOptions) {
-  const patterns = [...PATTERNS.filter((p) => !options.skip?.includes(p.id)), ...wordPatterns(options.words)];
+  const wanted = (id: string) => !options.skip?.includes(id) && (options.random || !OPTIONAL_KINDS.includes(id));
+  const patterns = [...PATTERNS.filter((p) => wanted(p.id)), ...wordPatterns(options.words)];
   const found = new Map<string, Finding>();
   const get = (p: Pick<Pattern, 'id' | 'label' | 'random'>, value: string): Finding => {
     const id = `${p.id}:${p.id === 'word' ? value.toLowerCase() : value}`;
@@ -411,7 +416,13 @@ export function scan(cast: Cast, options: ScanOptions = {}): Finding[] {
     }
     f.places = [...places];
   }
-  return kept.sort((a, b) => (a.firstTime ?? -1) - (b.firstTime ?? -1) || order[a.kind] - order[b.kind]);
+  const allowed = new Set(options.allow?.map((v) => v.trim()));
+  const known = kept.filter((f) => f.kind !== 'random-string' && f.kind !== 'word');
+  return kept
+    .filter((f) => !allowed.has(f.value.trim()))
+    // A random-looking piece of something that was already found under its real name adds nothing.
+    .filter((f) => f.kind !== 'random-string' || !known.some((k) => k.value.includes(f.value) || f.value.includes(k.value)))
+    .sort((a, b) => (a.firstTime ?? -1) - (b.firstTime ?? -1) || order[a.kind] - order[b.kind]);
 }
 
 export const MASKS = ['*', '•', '█', '░'];

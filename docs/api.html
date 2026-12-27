@@ -37,6 +37,7 @@ if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(res
 <tr><td><code>conversionNotes(cast, version)</code></td><td>Lists what would be lost by writing in that version.</td></tr>
 <tr><td><code>duration(cast)</code></td><td>The length in seconds.</td></tr>
 <tr><td><code>CastParseError</code></td><td>Thrown by <code>parseCast</code>. Has the <code>line</code> number.</td></tr>
+<tr><td><code>toSvg(cast, options?)</code></td><td>Returns a promise of a <code>SvgResult</code>: the animated picture as <code>svg</code>, the number of <code>frames</code> and the <code>fps</code> that was used. <code>SvgOptions</code> has <code>fps</code>, <code>maxFrames</code> and <code>endPause</code>.</td></tr>
 <tr><td><code>toHtml(cast, assets)</code></td><td>Returns a web page with a player. <code>assets</code> is a <code>PlayerAssets</code>: the script, styles and licence text of asciinema-player.</td></tr>
 </table></div>
 
@@ -58,11 +59,24 @@ if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(res
 <div class="table"><table>
 <tr><th>Name</th><th>What it does</th></tr>
 <tr><td><code>redact(cast, options?)</code></td><td>Scans, replaces and scans again. Returns a <code>RedactResult</code>: the new <code>cast</code>, what was <code>removed</code>, what was <code>kept</code>, and what the second scan says is <code>remaining</code>. <code>RedactOptions</code> adds <code>mask</code> and <code>select</code> to the scan options.</td></tr>
-<tr><td><code>scan(cast, options?)</code></td><td>Returns a list of <code>Finding</code>. <code>ScanOptions</code> has <code>words</code>, your own words to find, and <code>skip</code>, kinds to leave out.</td></tr>
+<tr><td><code>scan(cast, options?)</code></td><td>Returns a list of <code>Finding</code>. <code>ScanOptions</code> has <code>words</code>, your own words to find, <code>skip</code>, kinds to leave out, <code>allow</code>, values that are not secrets, and <code>random</code>, which also flags long random-looking text.</td></tr>
 <tr><td><code>applyMask(cast, findings, mask?)</code></td><td>Replaces the characters of the given findings.</td></tr>
 <tr><td><code>verify(cast, removed, options?, ignore?)</code></td><td>Scans a cast again and returns what is still there, including copies of the findings in <code>removed</code>.</td></tr>
 <tr><td><code>PATTERNS</code></td><td>The built-in patterns, each with an <code>id</code> and a <code>label</code>.</td></tr>
+<tr><td><code>KINDS</code></td><td>Every kind of finding, each with an <code>id</code> and a <code>label</code>. These are the names that <code>skip</code> accepts.</td></tr>
 <tr><td><code>MASKS</code></td><td>The characters that can be used as a mask.</td></tr>
+<tr><td><code>wordFromSelection(text)</code></td><td>Turns text that a person selected on the screen into a word for <code>words</code>. Returns <code>{ word }</code>, or <code>{ problem }</code> with the reason when it cannot be used.</td></tr>
+</table></div>
+
+<h2>Settings</h2>
+<div class="table"><table>
+<tr><th>Name</th><th>What it does</th></tr>
+<tr><td><code>parseSettings(text)</code></td><td>Reads the text of a settings file into a <code>Settings</code>: <code>words</code>, <code>skip</code>, <code>allow</code> and <code>random</code>. Throws a <code>SettingsError</code> for anything it does not understand.</td></tr>
+<tr><td><code>serializeSettings(settings)</code></td><td>Writes settings as the text of a file.</td></tr>
+<tr><td><code>mergeSettings(a, b)</code></td><td>Puts two sets of settings together.</td></tr>
+<tr><td><code>toScanOptions(settings)</code></td><td>Returns the options for <code>scan</code> and <code>redact</code>.</td></tr>
+<tr><td><code>emptySettings()</code></td><td>Settings that change nothing.</td></tr>
+<tr><td><code>SETTINGS_FILE</code></td><td>The file name the command line tool looks for, <code>castredact.json</code>.</td></tr>
 </table></div>
 <p>A <code>Finding</code> has a <code>kind</code>, a <code>label</code>, the <code>value</code> that was found, the time it first appears (<code>firstTime</code>) and its <code>places</code>. A <code>Place</code> is one of <code>'screen'</code>, <code>'input'</code>, <code>'title or link'</code>, <code>'marker'</code>, <code>'header'</code> or <code>'other event'</code>.</p>
 <pre><code>import { parseCast, redact } from 'castredact';
@@ -77,7 +91,7 @@ for (const finding of result.removed) console.log(finding.label, finding.places)
 <div class="table"><table>
 <tr><th>Name</th><th>What it does</th></tr>
 <tr><td><code>screenAt(cast, time?)</code></td><td>Returns a promise of a <code>Screen</code> after every event up to <code>time</code>. Without a time, the final screen.</td></tr>
-<tr><td><code>Screen</code></td><td>A terminal without a display. <code>text()</code> returns the visible rows, <code>fingerprint()</code> returns a string that is equal for equal screens, and <code>snapshot()</code> returns output that draws this screen. Call <code>dispose()</code> when you are done.</td></tr>
+<tr><td><code>Screen</code></td><td>A terminal without a display. <code>text()</code> returns the visible rows, <code>runs()</code> returns them as pieces of text with the same colours and style (each a <code>Run</code>), <code>fingerprint()</code> returns a string that is equal for equal screens, and <code>snapshot()</code> returns output that draws this screen. Call <code>dispose()</code> when you are done.</td></tr>
 </table></div>
 
 <h2>Types</h2>

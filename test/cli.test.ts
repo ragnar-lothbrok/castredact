@@ -1,15 +1,17 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { duration, parseCast } from '../src/core/index.js';
+import { FAKE } from './helpers.js';
 
 const sample = 'examples/deploy-demo.cast';
 const dir = mkdtempSync(join(tmpdir(), 'castredact-'));
 const at = (name: string) => join(dir, name);
-const run = (args: string[], input?: string) => {
-  const r = spawnSync(process.execPath, ['dist/cli.js', ...args], { encoding: 'utf8', input });
+const cli = resolve('dist/cli.js');
+const run = (args: string[], input?: string, cwd?: string) => {
+  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', input, cwd });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
 const read = (name: string) => parseCast(readFileSync(at(name), 'utf8'));
@@ -60,6 +62,85 @@ describe('trim', () => {
       expect([bad.code, bad.err, bad.out]).toEqual([2, expect.stringContaining('after the end of the recording'), '']);
     }
   });
+});
+
+describe('settings file', () => {
+  const RANDOM = ['q7Zp', '2LmX', '9vBt', '4KsR', '8nHw', '3YcD'].join('');
+  const recording = [
+    '{"version":3,"term":{"cols":80,"rows":6}}',
+    JSON.stringify([1, 'o', `Acme Corp API_TOKEN=public-demo-value\r\n`]),
+    JSON.stringify([1, 'o', `mail ${FAKE.email} id ${RANDOM}\r\n`]),
+  ].join('\n');
+  const folder = (settings?: string) => {
+    const d = mkdtempSync(join(dir, 'team-'));
+    writeFileSync(join(d, 'demo.cast'), recording);
+    if (settings !== undefined) writeFileSync(join(d, 'castredact.json'), settings);
+    return d;
+  };
+  const kinds = (err: string) => err.split('\n').filter((l) => l.startsWith('  ')).map((l) => l.trim().split(':')[0]);
+
+  it('is used when it is in the current folder, and says so', () => {
+    const d = folder('{"words": ["acme corp"], "skip": ["email"], "allow": ["public-demo-value"]}');
+    const r = run(['scrub', 'demo.cast', '--check'], undefined, d);
+    expect(r.err).toContain('Using settings from castredact.json.');
+    expect(kinds(r.err)).toEqual(['Your word']);
+    expect(r.code).toBe(1);
+    // Without the file the same recording gives the other findings.
+    expect(kinds(run(['scrub', 'demo.cast', '--check'], undefined, folder()).err)).toEqual(['Password or key setting', 'Email address']);
+    const off = run(['scrub', 'demo.cast', '--check', '--no-settings'], undefined, d);
+    expect(off.err).not.toContain('Using settings');
+    expect(kinds(off.err)).toContain('Email address');
+    expect(kinds(off.err)).not.toContain('Your word');
+  });
+  it('can be named, and command line options are added to it', () => {
+    const d = folder();
+    writeFileSync(join(d, 'team.json'), '{"skip": ["email"], "random": true}');
+    const r = run(['scrub', 'demo.cast', '--check', '--settings', 'team.json', '--allow', 'public-demo-value', '--word', 'acme'], undefined, d);
+    expect(r.err).toContain('Using settings from team.json.');
+    expect(kinds(r.err).sort()).toEqual(['Long random-looking text', 'Your word']);
+    const clean = run(['scrub', 'demo.cast', '--settings', 'team.json'], undefined, d);
+    expect(clean.code).toBe(0);
+    expect(clean.out).not.toContain(RANDOM);
+    expect(clean.out).toContain(FAKE.email);
+  });
+  it('flags random-looking text only with --random', () => {
+    const d = folder();
+    expect(kinds(run(['scrub', 'demo.cast', '--check'], undefined, d).err)).not.toContain('Long random-looking text');
+    expect(kinds(run(['scrub', 'demo.cast', '--check', '--random'], undefined, d).err)).toContain('Long random-looking text');
+    expect(run(['--kinds']).out).toMatch(/random-string\s+Long random-looking text \(only with --random\)/);
+  });
+  it('stops with 2 when the file is wrong or missing', () => {
+    for (const [text, message] of [['{"word": []}', 'unknown entry "word"'], ['{"skip": ["emial"]}', 'unknown kind "emial"'], ['{oops', 'not valid JSON']]) {
+      const r = run(['scrub', 'demo.cast', '--check'], undefined, folder(text));
+      expect(r.code, text).toBe(2);
+      expect(r.err, text).toContain(`castredact.json: `);
+      expect(r.err, text).toContain(message);
+      expect(r.out).toBe('');
+    }
+    const d = folder();
+    expect(run(['scrub', 'demo.cast', '--settings', 'nowhere.json'], undefined, d).err).toContain('could not be read');
+    expect(run(['scrub', 'demo.cast', '--settings', 'nowhere.json'], undefined, d).code).toBe(2);
+    expect(run(['scrub', 'demo.cast', '--settings', 'x.json', '--no-settings'], undefined, d).code).toBe(2);
+  });
+});
+
+it('writes an animated picture', () => {
+  const r = run(['svg', sample, '-o', at('demo.svg')]);
+  expect(r.code).toBe(0);
+  expect(r.err).toMatch(/\d+ pictures, \d+ kB/);
+  const svg = readFileSync(at('demo.svg'), 'utf8');
+  expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+  expect(svg).toContain('@keyframes play');
+  expect(svg).not.toMatch(/<script|https?:\/\/(?!www\.w3\.org\/2000\/svg)[a-z]+\.[a-z]+\/\S*\.(js|css)/);
+  expect(svg.length).toBeLessThan(300_000);
+  const slow = run(['svg', sample, '--fps', '1']);
+  expect(slow.out.length).toBeLessThan(svg.length);
+  expect(run(['svg', sample, '--fps', '0']).code).toBe(2);
+  expect(run(['svg', sample, '--fps', 'fast']).code).toBe(2);
+  // A scrubbed recording gives a picture without the secrets.
+  run(['scrub', sample, '-o', at('for-svg.cast')]);
+  expect(run(['svg', sample]).out).toContain('not-a-real-password');
+  expect(run(['svg', at('for-svg.cast')]).out).not.toMatch(/not-a-real-password|demo@example/);
 });
 
 it('writes a web page', () => {
