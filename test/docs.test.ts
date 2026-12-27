@@ -31,6 +31,17 @@ describe('documentation pages', () => {
     for (const name of names) expect(page, name).toMatch(new RegExp(`<code>[^<]*\\b${name}\\b`));
   });
 
+  it('give the same steps to run it locally as the README', () => {
+    const readme = read('README.md').split('## Run it locally')[1].split('\n## ')[0];
+    const page = read('docs/index.html').split('<h2 id="run">')[1].split('<h2')[0];
+    const fromReadme = [...readme.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((m) => m[1].trim().split('\n').map((l) => l.trim()));
+    const fromPage = [...page.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].flatMap((m) => m[1].trim().split('\n'));
+    expect(fromReadme.length).toBeGreaterThan(4);
+    expect(fromPage).toEqual(fromReadme);
+    const words = (s: string) => s.replace(/<[^>]+>|```sh|[`*\[\]]|\(https?:[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    expect(words(page).replace(/^Run it locally /, '')).toBe(words(readme).replace(/\b\d\. /g, ''));
+  });
+
   it('load nothing from other sites and link only to pages that exist', () => {
     expect(pages.length).toBeGreaterThan(3);
     for (const file of pages) {
@@ -40,6 +51,7 @@ describe('documentation pages', () => {
         const outside = /^https?:/.test(url);
         const tag = html.slice(html.lastIndexOf('<', html.indexOf(`"${url}"`)), html.indexOf(`"${url}"`));
         if (outside) expect(tag, `${file}: ${url}`).toMatch(/^<a /);
+        else if (url.startsWith('#')) expect(html, `${file}: ${url}`).toContain(`id="${url.slice(1)}"`);
         else expect(() => read(`docs/${url.split('#')[0]}`), `${file}: ${url}`).not.toThrow();
       }
     }

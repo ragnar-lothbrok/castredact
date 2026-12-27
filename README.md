@@ -35,6 +35,8 @@ There is nothing to configure: no settings file, no environment variables and no
 
 ## Quick start
 
+To use castredact you only need the page linked at the top. To run it on your own computer, see [Run it locally](#run-it-locally).
+
 In the browser: open the page, choose **Open file** or drop a `.cast` file on it, edit, then **Export**.
 
 | Key | Action |
@@ -100,6 +102,49 @@ All times are in seconds of the original recording, also when you combine severa
 
 In reports, only the first four characters of a long value are shown.
 
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 20 or later (it comes with npm) and git. There is no database, no account and nothing to configure.
+
+1. Get the code.
+
+   ```sh
+   git clone https://github.com/ragnar-lothbrok/castredact.git
+   cd castredact
+   ```
+
+2. Install what it needs. This also builds the command line tool into `dist/`.
+
+   ```sh
+   npm ci
+   ```
+
+3. Start the editor.
+
+   ```sh
+   npm run dev
+   ```
+
+   It prints a line such as `Local: http://localhost:5173/`. Open that address. If the port is in use, another one is chosen, so use the address that is printed. You should see the editor with the sample recording `deploy-demo.cast` loaded and "Found 4 possible secrets." in the Secrets panel. There is no sign-in.
+
+4. Try the command line tool, in a second terminal in the same folder.
+
+   ```sh
+   node dist/cli.js scrub examples/deploy-demo.cast --check
+   ```
+
+   It prints `Found 4:` and a list of what it found in the sample.
+
+5. Run the tests.
+
+   ```sh
+   npm test
+   ```
+
+   The last lines say how many tests passed. None should fail.
+
+To stop the editor, press Ctrl+C in the terminal where `npm run dev` is running. Nothing else keeps running.
+
 ## What the secret finder looks for
 
 - Private keys, AWS access key IDs, JSON Web Tokens, and tokens of GitHub, GitLab, Slack, Stripe, Google, npm, PyPI, Hugging Face, Docker, DigitalOcean, SendGrid, Shopify and Telegram, plus keys that start with `sk-`
@@ -161,10 +206,9 @@ if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(res
 
 ## Work on castredact
 
+Set it up as in [Run it locally](#run-it-locally). These are all the commands:
+
 ```sh
-git clone https://github.com/ragnar-lothbrok/castredact.git
-cd castredact
-npm ci
 npm test            # all tests
 npm run typecheck   # TypeScript, without writing files
 npm run dev         # the editor, on a local address

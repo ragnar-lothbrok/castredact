@@ -217,13 +217,30 @@ describe('choices and checks', () => {
     expect(c).toEqual(copy);
   });
   it('is quick enough on a long recording', () => {
-    const events = Array.from({ length: 20000 }, (_, i): [number, string, unknown] => [i / 10, 'o', `${E}[32m[${i}]${E}[0m compiled module ${i % 977} in ${i % 31} ms\r\n`]);
-    events[9000][2] = `key ${FAKE.aws}\r\n`;
-    // Processor time, not the clock on the wall, so a busy computer does not fail the test.
-    const start = process.cpuUsage();
-    expect(clean(make(events, { cols: 120, rows: 40 })).removed).toHaveLength(1);
-    const used = process.cpuUsage(start);
-    expect((used.user + used.system) / 1000).toBeLessThan(5000);
+    const recording = (length: number) => {
+      const events = Array.from({ length }, (_, i): [number, string, unknown] => [i / 10, 'o', `${E}[32m[${i}]${E}[0m compiled module ${i % 977} in ${i % 31} ms\r\n`]);
+      events[Math.floor(length * 0.45)][2] = `key ${FAKE.aws}\r\n`;
+      return make(events, { cols: 120, rows: 40 });
+    };
+    // Processor time for the quickest of a few runs, so other work on the computer counts for little.
+    const cost = (cast: Cast, runs: number) => {
+      let best = Infinity;
+      for (let i = 0; i < runs; i++) {
+        const start = process.cpuUsage();
+        redact(cast);
+        const used = process.cpuUsage(start);
+        best = Math.min(best, used.user + used.system);
+      }
+      return best;
+    };
+    const short = recording(5000);
+    const long = recording(20000);
+    expect(clean(long).removed).toHaveLength(1);
+    cost(short, 2); // Let the engine warm up before measuring.
+    // How fast a computer is says nothing about the code, so compare the code with itself:
+    // four times the events should cost about four times as much. A slip that makes the
+    // cost grow with the square of the length would give 16 here.
+    expect(cost(long, 3) / cost(short, 5)).toBeLessThan(10);
   }, 120_000);
 });
 

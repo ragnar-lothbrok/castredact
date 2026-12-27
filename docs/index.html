@@ -42,6 +42,27 @@
 <tr><td>Command line</td><td>Scripts, and checking recordings in CI</td><td><a href="cli.html">Command line</a></td></tr>
 <tr><td>Library</td><td>Your own tools, in Node.js or a browser</td><td><a href="api.html">Library</a></td></tr>
 </table></div>
+<p>To run the editor on your own computer, see <a href="#run">Run it locally</a>.</p>
+
+<h2 id="run">Run it locally</h2>
+<p>You need <a href="https://nodejs.org">Node.js</a> 20 or later (it comes with npm) and git. There is no database, no account and nothing to configure.</p>
+<ol>
+  <li><p>Get the code.</p>
+<pre><code>git clone https://github.com/ragnar-lothbrok/castredact.git
+cd castredact</code></pre></li>
+  <li><p>Install what it needs. This also builds the command line tool into <code>dist/</code>.</p>
+<pre><code>npm ci</code></pre></li>
+  <li><p>Start the editor.</p>
+<pre><code>npm run dev</code></pre>
+  <p>It prints a line such as <code>Local: http://localhost:5173/</code>. Open that address. If the port is in use, another one is chosen, so use the address that is printed. You should see the editor with the sample recording <code>deploy-demo.cast</code> loaded and "Found 4 possible secrets." in the Secrets panel. There is no sign-in.</p></li>
+  <li><p>Try the command line tool, in a second terminal in the same folder.</p>
+<pre><code>node dist/cli.js scrub examples/deploy-demo.cast --check</code></pre>
+  <p>It prints <code>Found 4:</code> and a list of what it found in the sample.</p></li>
+  <li><p>Run the tests.</p>
+<pre><code>npm test</code></pre>
+  <p>The last lines say how many tests passed. None should fail.</p></li>
+</ol>
+<p>To stop the editor, press Ctrl+C in the terminal where <code>npm run dev</code> is running. Nothing else keeps running.</p>
 
 <h2>Your recording stays with you</h2>
 <p>The editor is a static page. It opens your file in the browser and never sends it anywhere. The page carries a security policy that tells the browser to block requests to other sites. The command line tool and the library read and write local files only.</p>

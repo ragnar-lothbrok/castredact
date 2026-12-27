@@ -458,8 +458,13 @@ export function applyMask(cast: Cast, findings: Finding[], mask = '*'): Cast {
  * `ignore` so they are not reported.
  */
 export function verify(cast: Cast, removed: Finding[], options: ScanOptions = {}, ignore: Finding[] = []): Finding[] {
+  return stillThere(cast, removed, scan(cast, options), ignore);
+}
+
+/** The work of verify, for a caller that has already scanned this cast. */
+function stillThere(cast: Cast, removed: Finding[], found: Finding[], ignore: Finding[]): Finding[] {
   const keep = new Set(ignore.map((f) => f.id));
-  const left = scan(cast, options).filter((f) => !keep.has(f.id) && !ignore.some((k) => k.value.startsWith(f.value)));
+  const left = found.filter((f) => !keep.has(f.id) && !ignore.some((k) => k.value.startsWith(f.value)));
   const seen = new Set(left.map((f) => f.id));
   const { reader } = build(cast, { skip: [...PATTERNS.map((p) => p.id), 'hidden-prompt', 'env', 'clipboard'] });
   for (const f of removed) {
@@ -489,14 +494,19 @@ export function redact(cast: Cast, options: RedactOptions = {}): RedactResult {
   let current = cast;
   const removed: Finding[] = [];
   let kept: Finding[] = [];
+  // The scan of the final result, when the loop ends on one. It saves verify a full pass.
+  let last: Finding[] | undefined;
   // Hiding one secret can uncover another match, so go again if the first pass left something.
   for (let pass = 0; pass < 3; pass++) {
     const findings = scan(current, scanOptions);
     const chosen = findings.filter(select);
     kept = findings.filter((f) => !select(f));
-    if (!chosen.length) break;
+    if (!chosen.length) {
+      last = findings;
+      break;
+    }
     current = applyMask(current, chosen, mask);
     removed.push(...chosen);
   }
-  return { cast: current, removed, kept, remaining: verify(current, removed, scanOptions, kept) };
+  return { cast: current, removed, kept, remaining: stillThere(current, removed, last ?? scan(current, scanOptions), kept) };
 }
