@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command line - castredact</title>
+<meta name="description" content="Three commands for scripts and CI: scrub removes secrets, trim edits timing and cuts parts out, and html writes a web page with a player.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html">castredact</a>
+  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="cli.html" aria-current="page">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
+  <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
+</header>
+<main>
+<h1>Command line</h1>
+<p class="lead">Three commands for scripts and CI: scrub removes secrets, trim edits timing and cuts parts out, and html writes a web page with a player.</p>
+<h2>Run it</h2>
+<p>You need Node.js 20 or later. castredact is not on npm, so <code>npx</code> fetches it from the repository. The first run takes a little longer, because it is built on your computer.</p>
+<pre><code>npx --yes github:ragnar-lothbrok/castredact scrub demo.cast -o clean.cast</code></pre>
+<p>The examples below write <code>castredact</code> for short. Put <code>npx --yes github:ragnar-lothbrok/castredact</code> in its place, or work from a copy of the repository and use <code>node dist/cli.js</code>.</p>
+<p>Use <code>-</code> as the file name to read from standard input. Without <code>-o</code> the result goes to standard output, and messages go to standard error.</p>
+
+<h2 id="scrub">scrub</h2>
+<p>Finds secrets, replaces them, and scans the result again.</p>
+<pre><code>castredact scrub demo.cast -o clean.cast --word "Acme Corp"
+castredact scrub demo.cast --check</code></pre>
+<div class="table"><table>
+<tr><th>Option</th><th>What it does</th></tr>
+<tr><td><code>-w</code>, <code>--word &lt;text&gt;</code></td><td>Also remove this word or phrase. Upper and lower case are treated the same. Can be repeated.</td></tr>
+<tr><td><code>--skip &lt;kind&gt;</code></td><td>Leave out a kind of secret. Can be repeated.</td></tr>
+<tr><td><code>--kinds</code></td><td>List the kinds that <code>--skip</code> accepts. Needs no file.</td></tr>
+<tr><td><code>--mask &lt;char&gt;</code></td><td>Character to write instead: <code>*</code> (the default), <code>•</code>, <code>█</code> or <code>░</code>.</td></tr>
+<tr><td><code>--drop-input</code></td><td>Remove everything that was typed (input events). The screen does not change.</td></tr>
+<tr><td><code>--check</code></td><td>Only report, and write nothing. Exits with 1 when something is found.</td></tr>
+</table></div>
+<p>Reports show only the first four characters of a long value, so the report itself is safe to keep in a build log.</p>
+
+<h3>Kinds of secret</h3>
+<div class="table"><table>
+<tr><th>Kind</th><th>What it matches</th></tr>
+<tr><td><code>private-key</code></td><td>The body of a private key block</td></tr>
+<tr><td><code>aws-key-id</code></td><td>AWS access key IDs</td></tr>
+<tr><td><code>github</code><br><code>gitlab</code><br><code>slack</code><br><code>slack-hook</code><br><code>stripe</code><br><code>google</code></td><td>Tokens and keys of these services</td></tr>
+<tr><td><code>sk-key</code></td><td>API keys that start with <code>sk-</code></td></tr>
+<tr><td><code>package-registry</code></td><td>npm and PyPI tokens</td></tr>
+<tr><td><code>other-token</code></td><td>Hugging Face, Docker, DigitalOcean, SendGrid, Shopify and Telegram tokens</td></tr>
+<tr><td><code>jwt</code></td><td>JSON Web Tokens</td></tr>
+<tr><td><code>auth-header</code></td><td>The value of an authorization header</td></tr>
+<tr><td><code>url-password</code></td><td>The password in a URL such as <code>postgres://user:password@host</code></td></tr>
+<tr><td><code>assignment</code></td><td>Values after names such as <code>password=</code>, <code>api_key:</code> or a <code>token</code> option</td></tr>
+<tr><td><code>email</code></td><td>Email addresses</td></tr>
+<tr><td><code>hidden-prompt</code></td><td>What was typed at a password prompt, if the recording has typed input</td></tr>
+<tr><td><code>env</code></td><td>Environment variables in the header with names such as <code>API_TOKEN</code></td></tr>
+<tr><td><code>clipboard</code></td><td>Text that a program sent to the clipboard</td></tr>
+</table></div>
+
+<h2 id="trim">trim</h2>
+<p>Cuts parts out, changes speed and shortens pauses. All times are in seconds of the original recording, also when you combine several options.</p>
+<pre><code>castredact trim demo.cast -o short.cast --cut 10-25 --speed 30-45=4 --idle 1.5
+castredact trim demo.cast -o part.cast --start 5 --end 30</code></pre>
+<div class="table"><table>
+<tr><th>Option</th><th>What it does</th></tr>
+<tr><td><code>--start &lt;time&gt;</code></td><td>Remove everything before this time.</td></tr>
+<tr><td><code>--end &lt;time&gt;</code></td><td>Remove everything after this time.</td></tr>
+<tr><td><code>--cut &lt;from-to&gt;</code></td><td>Remove a part. Can be repeated.</td></tr>
+<tr><td><code>--speed &lt;from-to=n&gt;</code></td><td>Play a part <code>n</code> times faster. A number below 1 slows it down. Can be repeated.</td></tr>
+<tr><td><code>--idle &lt;seconds&gt;</code></td><td>Shorten longer pauses to this.</td></tr>
+<tr><td><code>--mode &lt;mode&gt;</code></td><td><code>auto</code> (the default), <code>snapshot</code> or <code>replay</code>. See below.</td></tr>
+</table></div>
+<p>Ranges must not overlap. A range that runs past the end stops at the end, with a note. A range that starts after the end is refused.</p>
+
+<h3>What happens at a cut</h3>
+<p>Output before a cut decides what the later screen looks like, so it cannot simply be dropped.</p>
+<div class="table"><table>
+<tr><th>Mode</th><th>What it does</th></tr>
+<tr><td><code>snapshot</code></td><td>Replaces the removed output with one event that draws the screen as it was at the end of the cut. The removed text is gone from the file, apart from what is still on screen.</td></tr>
+<tr><td><code>replay</code></td><td>Keeps the removed output and plays it in an instant. Always exact, but the text is still in the file.</td></tr>
+<tr><td><code>auto</code></td><td>Makes a snapshot, then plays both versions to the end and compares the screens. If they differ, it uses replay and says so.</td></tr>
+</table></div>
+<p class="note">If the part you cut contains a secret, run <code>scrub</code> on the result as well. With replay the text is still there, and with a snapshot it can still be on the screen.</p>
+
+<h2 id="html">html</h2>
+<p>Writes one HTML file that plays the recording. The player and its licence text are inside the file, and it loads nothing from the network.</p>
+<pre><code>castredact html clean.cast -o demo.html</code></pre>
+
+<h2>Options for every command</h2>
+<div class="table"><table>
+<tr><th>Option</th><th>What it does</th></tr>
+<tr><td><code>-o</code>, <code>--output &lt;file&gt;</code></td><td>Where to write the result.</td></tr>
+<tr><td><code>-f</code>, <code>--format &lt;2|3&gt;</code></td><td>asciicast version to write. The default is the version of the input. No effect with <code>html</code> or <code>--check</code>.</td></tr>
+<tr><td><code>-h</code>, <code>--help</code></td><td>Show the help.</td></tr>
+<tr><td><code>--version</code></td><td>Show the version.</td></tr>
+</table></div>
+
+<h2>Exit codes</h2>
+<div class="table"><table>
+<tr><th>Code</th><th>Meaning</th></tr>
+<tr><td>0</td><td>Done, or <code>--check</code> found nothing.</td></tr>
+<tr><td>1</td><td><code>--check</code> found something, or a second scan of the scrubbed result still did. In the second case the file is written, so check it before you use it.</td></tr>
+<tr><td>2</td><td>The options or the recording could not be used.</td></tr>
+</table></div>
+
+<h2>Check recordings in CI</h2>
+<p>This step fails the build when a recording in <code>docs/</code> contains something that looks like a secret:</p>
+<pre><code>for f in docs/*.cast; do
+  npx --yes github:ragnar-lothbrok/castredact scrub "$f" --check || exit 1
+done</code></pre>
+
+</main>
+<footer>
+  <p>castredact is open source under the MIT licence. <a href="https://github.com/ragnar-lothbrok/castredact">Source on GitHub</a>. It is not part of the asciinema project.</p>
+</footer>
+</body>
+</html>

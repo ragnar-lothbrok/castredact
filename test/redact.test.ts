@@ -219,10 +219,12 @@ describe('choices and checks', () => {
   it('is quick enough on a long recording', () => {
     const events = Array.from({ length: 20000 }, (_, i): [number, string, unknown] => [i / 10, 'o', `${E}[32m[${i}]${E}[0m compiled module ${i % 977} in ${i % 31} ms\r\n`]);
     events[9000][2] = `key ${FAKE.aws}\r\n`;
-    const start = performance.now();
+    // Processor time, not the clock on the wall, so a busy computer does not fail the test.
+    const start = process.cpuUsage();
     expect(clean(make(events, { cols: 120, rows: 40 })).removed).toHaveLength(1);
-    expect(performance.now() - start).toBeLessThan(15000);
-  });
+    const used = process.cpuUsage(start);
+    expect((used.user + used.system) / 1000).toBeLessThan(5000);
+  }, 120_000);
 });
 
 it('writes one HTML file without breaking out of the script tag', () => {

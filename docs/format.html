@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File formats - castredact</title>
+<meta name="description" content="What castredact reads and writes, how it converts between asciicast version 2 and 3, and what a scrubbed file looks like.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html">castredact</a>
+  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="cli.html">Command line</a><a href="format.html" aria-current="page">File formats</a><a href="api.html">Library</a></nav>
+  <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
+</header>
+<main>
+<h1>File formats</h1>
+<p class="lead">What castredact reads and writes, how it converts between asciicast version 2 and 3, and what a scrubbed file looks like.</p>
+<h2>Supported formats</h2>
+<div class="table"><table>
+<tr><th>Format</th><th>Read</th><th>Write</th></tr>
+<tr><td>asciicast v3</td><td>yes</td><td>yes, times in milliseconds</td></tr>
+<tr><td>asciicast v2</td><td>yes</td><td>yes, times in microseconds</td></tr>
+<tr><td>asciicast v1</td><td>no</td><td>no</td></tr>
+<tr><td>Web page with player</td><td>no</td><td>yes</td></tr>
+</table></div>
+<p>Both versions are text files. The first line is a JSON object, the header. Every other line is one event: <code>[time, code, data]</code>. The formats are described in the <a href="https://docs.asciinema.org/manual/asciicast/v3/">asciinema documentation</a>.</p>
+
+<h2>Differences between version 2 and 3</h2>
+<div class="table"><table>
+<tr><th></th><th>Version 2</th><th>Version 3</th></tr>
+<tr><td>Time of an event</td><td>Seconds since the start</td><td>Seconds since the previous event</td></tr>
+<tr><td>Size</td><td><code>width</code>, <code>height</code></td><td><code>term.cols</code>, <code>term.rows</code></td></tr>
+<tr><td>Terminal type</td><td><code>env.TERM</code></td><td><code>term.type</code></td></tr>
+<tr><td>Terminal version</td><td>no field</td><td><code>term.version</code></td></tr>
+<tr><td>Colours</td><td><code>theme</code></td><td><code>term.theme</code></td></tr>
+<tr><td>Exit status</td><td>not defined</td><td>event code <code>x</code></td></tr>
+<tr><td>Comment lines</td><td>no</td><td>lines that start with <code>#</code></td></tr>
+</table></div>
+<pre><code>{"version": 2, "width": 80, "height": 24, "title": "Demo"}
+[0.25, "o", "hello"]
+[1.25, "o", " world"]</code></pre>
+<pre><code>{"version": 3, "term": {"cols": 80, "rows": 24}, "title": "Demo"}
+[0.250, "o", "hello"]
+[1.000, "o", " world"]</code></pre>
+
+<h2>What is kept</h2>
+<ul>
+  <li>Header fields: title, command, timestamp, idle time limit, environment, tags and theme.</li>
+  <li>Header fields that castredact does not know. They are written back unchanged.</li>
+  <li>Every event: output <code>o</code>, input <code>i</code>, marker <code>m</code>, resize <code>r</code>, exit <code>x</code>, and any code it does not know.</li>
+</ul>
+<h2>What changes or is lost</h2>
+<ul>
+  <li>Converting to version 2 drops the terminal version, because version 2 has no field for it. The editor and the command line tool tell you.</li>
+  <li>Comment lines in version 3 files are not written back.</li>
+  <li>An event with a time earlier than the one before it is moved forward, with a note.</li>
+  <li>A half-written last line, as left by an interrupted recording, is left out, with a note.</li>
+  <li>Version 3 times are rounded to milliseconds. The rounding is done on the running total, so the error does not add up over a long recording.</li>
+  <li>A <code>duration</code> field in a version 2 header is updated to the new length.</li>
+</ul>
+
+<h2>What a scrubbed file looks like</h2>
+<p>Only the characters of a secret change. Colour codes, timing and the number of events stay as they were. Here a made-up password is printed in two events, with a colour code in the middle:</p>
+<pre><code>[2.100, "o", "DB_PASSWORD=blue-\u001b[33mhor"]
+[0.004, "o", "se-42\u001b[0m\r\n"]</code></pre>
+<p>After <code>scrub</code>:</p>
+<pre><code>[2.100, "o", "DB_PASSWORD=*****\u001b[33m***"]
+[0.004, "o", "*****\u001b[0m\r\n"]</code></pre>
+<p>A character that is two columns wide becomes two mask characters. Secrets in the header and in markers are replaced the same way. Text sent to the clipboard is stored encoded, so it is replaced as a whole.</p>
+
+<h2>What a cut looks like</h2>
+<p>The events inside the cut are removed and later events move earlier. In their place is one output event, the snapshot. It resets the terminal and draws the screen as it was at the end of the cut, with colours, cursor position and modes such as the alternate screen. If the terminal was resized inside the cut, a resize event comes first.</p>
+<p>Text that had scrolled off the top of the screen is not part of a snapshot. Markers and typed input inside a cut are removed with it. A cut that reaches the end of the recording needs no snapshot; an exit event is kept and moved to the new end.</p>
+
+<h2>Web page export</h2>
+<p>The page is one file. It holds the recording, the unchanged asciinema-player script and styles, and the player's licence text (Apache License 2.0). It has no links to other files and makes no network requests.</p>
+
+</main>
+<footer>
+  <p>castredact is open source under the MIT licence. <a href="https://github.com/ragnar-lothbrok/castredact">Source on GitHub</a>. It is not part of the asciinema project.</p>
+</footer>
+</body>
+</html>

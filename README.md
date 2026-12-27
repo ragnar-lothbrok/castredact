@@ -1,10 +1,14 @@
 # castredact
 
-An editor for [asciinema](https://asciinema.org) terminal recordings that runs in your browser. It can also find passwords, tokens and email addresses in a recording and replace them.
+castredact finds passwords, tokens and other secrets in [asciinema](https://asciinema.org) terminal recordings and replaces them. It is also an editor: you can cut parts out, change the speed and shorten pauses. It runs in your browser, and there is a command line tool for scripts and CI.
+
+It is for anyone who records a terminal session and wants to share it, in documentation, a bug report or a talk, without giving away something that was on screen by accident.
 
 **[Open the editor](https://ragnar-lothbrok.github.io/castredact/)**. It starts with a sample recording. Your own files stay in the browser; nothing is uploaded.
 
 ![The castredact editor with the sample recording](docs/editor.jpg)
+
+More to read: [overview](https://ragnar-lothbrok.github.io/castredact/docs/), [command line](https://ragnar-lothbrok.github.io/castredact/docs/cli.html), [file formats](https://ragnar-lothbrok.github.io/castredact/docs/format.html) and [library](https://ragnar-lothbrok.github.io/castredact/docs/api.html). The same pages are in [`docs/`](docs/).
 
 ## What it does
 
@@ -21,6 +25,13 @@ castredact looks for known patterns, so it **can miss secrets**. It cannot know 
 - Watch the recording yourself before you share it.
 - Add your own words to the search: customer names, host names, user names.
 - If a real key was shown in a recording, replace the key. Hiding it in the file does not help if someone has already seen it.
+
+## Requirements
+
+- The editor needs a current browser: Chrome, Edge, Firefox or Safari. There is nothing to install and no account.
+- The command line tool and the library need Node.js 20 or later.
+
+There is nothing to configure: no settings file, no environment variables and no server. The page makes no requests to other sites, and it has a security policy that tells the browser to block them.
 
 ## Quick start
 
@@ -154,12 +165,26 @@ if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(res
 git clone https://github.com/ragnar-lothbrok/castredact.git
 cd castredact
 npm ci
-npm test
+npm test            # all tests
+npm run typecheck   # TypeScript, without writing files
 npm run dev         # the editor, on a local address
-npm run build:site  # the static page, in site/
+npm run build       # the library and command line tool, in dist/
+npm run build:site  # the static page and the documentation, in site/
+npm run sample      # write the sample recording again
 ```
 
-The tests compare screens cell by cell with a terminal that has no display (`@xterm/headless`). All secrets in the tests and the sample are made up.
+| Folder | What is in it |
+| --- | --- |
+| `src/core/` | The library: formats, edits, cuts and the secret finder. No user interface code |
+| `src/cli.ts` | The command line tool |
+| `web/` | The editor page |
+| `test/` | Tests for the core and the command line tool |
+| `docs/` | The documentation pages, plain HTML |
+| `examples/` | A made-up sample recording, written by `scripts/make-sample.mjs` |
+
+The tests compare screens cell by cell with a terminal that has no display (`@xterm/headless`). All secrets in the tests and the sample are made up, and so is everything else in the sample: the shop, the host names and the keys.
+
+Changes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to set up, what the tests cover and what a change needs.
 
 ## Similar tools
 

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library - castredact</title>
+<meta name="description" content="The core of castredact as a module: read and write recordings, edit them, and find and remove secrets. It has no user interface code and works in Node.js and in browsers.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html">castredact</a>
+  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html" aria-current="page">Library</a></nav>
+  <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
+</header>
+<main>
+<h1>Library</h1>
+<p class="lead">The core of castredact as a module: read and write recordings, edit them, and find and remove secrets. It has no user interface code and works in Node.js and in browsers.</p>
+<h2>Install</h2>
+<pre><code>npm install github:ragnar-lothbrok/castredact</code></pre>
+<p>The package is an ES module with TypeScript types. It needs Node.js 20 or later.</p>
+<pre><code>import { readFileSync, writeFileSync } from 'node:fs';
+import { cut, limitIdle, parseCast, redact, serializeCast } from 'castredact';
+
+let cast = parseCast(readFileSync('demo.cast', 'utf8'));
+cast = (await cut(cast, 10, 25)).cast;
+cast = limitIdle(cast, 2);
+const result = redact(cast, { words: ['Acme Corp'] });
+if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(result.cast, 3));</code></pre>
+<p>No function changes the <code>Cast</code> it is given. Each one returns a new one, which makes undo simple. Times are always seconds since the start of the recording, whatever version the file has.</p>
+
+<h2>Reading and writing</h2>
+<div class="table"><table>
+<tr><th>Name</th><th>What it does</th></tr>
+<tr><td><code>parseCast(text)</code></td><td>Reads a version 2 or 3 file and returns a <code>Cast</code>. Notes about the file are in <code>cast.warnings</code>.</td></tr>
+<tr><td><code>serializeCast(cast, version?)</code></td><td>Returns the file as text. The default is the version it was read from.</td></tr>
+<tr><td><code>conversionNotes(cast, version)</code></td><td>Lists what would be lost by writing in that version.</td></tr>
+<tr><td><code>duration(cast)</code></td><td>The length in seconds.</td></tr>
+<tr><td><code>CastParseError</code></td><td>Thrown by <code>parseCast</code>. Has the <code>line</code> number.</td></tr>
+<tr><td><code>toHtml(cast, assets)</code></td><td>Returns a web page with a player. <code>assets</code> is a <code>PlayerAssets</code>: the script, styles and licence text of asciinema-player.</td></tr>
+</table></div>
+
+<h2>Editing</h2>
+<div class="table"><table>
+<tr><th>Name</th><th>What it does</th></tr>
+<tr><td><code>cut(cast, from, to, mode?)</code></td><td>Removes a part and keeps the screen right. Returns a promise of a <code>CutResult</code>: the new <code>cast</code>, the <code>method</code> used and whether it is <code>exact</code>. <code>mode</code> is a <code>CutMode</code>: <code>'auto'</code>, <code>'snapshot'</code> or <code>'replay'</code>.</td></tr>
+<tr><td><code>trim(cast, start, end?, mode?)</code></td><td>Keeps only the part between <code>start</code> and <code>end</code>. Returns a promise of a <code>CutResult</code>.</td></tr>
+<tr><td><code>limitIdle(cast, max)</code></td><td>Shortens every pause longer than <code>max</code> seconds.</td></tr>
+<tr><td><code>setSpeed(cast, from, to, factor)</code></td><td>Plays a part <code>factor</code> times faster.</td></tr>
+<tr><td><code>removeInput(cast)</code></td><td>Removes everything that was typed.</td></tr>
+<tr><td><code>listMarkers(cast)</code></td><td>Returns the markers with their <code>index</code>, <code>time</code> and <code>label</code>.</td></tr>
+<tr><td><code>addMarker(cast, time, label?)</code></td><td>Adds a marker.</td></tr>
+<tr><td><code>moveMarker(cast, index, time)</code><br><code>renameMarker(cast, index, label)</code><br><code>removeMarker(cast, index)</code></td><td>Change the marker at <code>index</code>, as given by <code>listMarkers</code>.</td></tr>
+<tr><td><code>History</code></td><td>Undo and redo for any value: <code>push(value, label)</code>, <code>undo()</code>, <code>redo()</code>, <code>value</code>, <code>undoLabel</code>, <code>redoLabel</code>.</td></tr>
+</table></div>
+
+<h2>Secrets</h2>
+<div class="table"><table>
+<tr><th>Name</th><th>What it does</th></tr>
+<tr><td><code>redact(cast, options?)</code></td><td>Scans, replaces and scans again. Returns a <code>RedactResult</code>: the new <code>cast</code>, what was <code>removed</code>, what was <code>kept</code>, and what the second scan says is <code>remaining</code>. <code>RedactOptions</code> adds <code>mask</code> and <code>select</code> to the scan options.</td></tr>
+<tr><td><code>scan(cast, options?)</code></td><td>Returns a list of <code>Finding</code>. <code>ScanOptions</code> has <code>words</code>, your own words to find, and <code>skip</code>, kinds to leave out.</td></tr>
+<tr><td><code>applyMask(cast, findings, mask?)</code></td><td>Replaces the characters of the given findings.</td></tr>
+<tr><td><code>verify(cast, removed, options?, ignore?)</code></td><td>Scans a cast again and returns what is still there, including copies of the findings in <code>removed</code>.</td></tr>
+<tr><td><code>PATTERNS</code></td><td>The built-in patterns, each with an <code>id</code> and a <code>label</code>.</td></tr>
+<tr><td><code>MASKS</code></td><td>The characters that can be used as a mask.</td></tr>
+</table></div>
+<p>A <code>Finding</code> has a <code>kind</code>, a <code>label</code>, the <code>value</code> that was found, the time it first appears (<code>firstTime</code>) and its <code>places</code>. A <code>Place</code> is one of <code>'screen'</code>, <code>'input'</code>, <code>'title or link'</code>, <code>'marker'</code>, <code>'header'</code> or <code>'other event'</code>.</p>
+<pre><code>import { parseCast, redact } from 'castredact';
+
+const result = redact(parseCast(text), {
+  words: ['Acme Corp'],
+  select: (finding) =&gt; finding.kind !== 'email', // keep email addresses
+});
+for (const finding of result.removed) console.log(finding.label, finding.places);</code></pre>
+
+<h2>The screen at a point in time</h2>
+<div class="table"><table>
+<tr><th>Name</th><th>What it does</th></tr>
+<tr><td><code>screenAt(cast, time?)</code></td><td>Returns a promise of a <code>Screen</code> after every event up to <code>time</code>. Without a time, the final screen.</td></tr>
+<tr><td><code>Screen</code></td><td>A terminal without a display. <code>text()</code> returns the visible rows, <code>fingerprint()</code> returns a string that is equal for equal screens, and <code>snapshot()</code> returns output that draws this screen. Call <code>dispose()</code> when you are done.</td></tr>
+</table></div>
+
+<h2>Types</h2>
+<div class="table"><table>
+<tr><th>Name</th><th>What it is</th></tr>
+<tr><td><code>Cast</code></td><td><code>version</code>, <code>header</code>, <code>events</code> and <code>warnings</code>.</td></tr>
+<tr><td><code>CastVersion</code></td><td><code>2</code> or <code>3</code>.</td></tr>
+<tr><td><code>CastHeader</code></td><td>The header in one shape for both versions: <code>cols</code>, <code>rows</code>, <code>title</code>, <code>command</code>, <code>env</code>, <code>theme</code> and so on. Unknown fields are in <code>extra</code>.</td></tr>
+<tr><td><code>CastEvent</code></td><td><code>time</code>, <code>code</code> and <code>data</code>.</td></tr>
+<tr><td><code>Theme</code></td><td><code>fg</code>, <code>bg</code> and <code>palette</code>.</td></tr>
+</table></div>
+
+</main>
+<footer>
+  <p>castredact is open source under the MIT licence. <a href="https://github.com/ragnar-lothbrok/castredact">Source on GitHub</a>. It is not part of the asciinema project.</p>
+</footer>
+</body>
+</html>

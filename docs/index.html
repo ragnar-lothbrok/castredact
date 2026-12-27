@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remove secrets from terminal recordings - castredact</title>
+<meta name="description" content="castredact is an editor for asciinema recordings that runs in your browser. It finds passwords, tokens and other secrets in a recording and replaces them, and it can cut, speed up and tidy the recording too.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html">castredact</a>
+  <nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
+  <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
+</header>
+<main>
+<h1>Remove secrets from terminal recordings</h1>
+<p class="lead">castredact is an editor for asciinema recordings that runs in your browser. It finds passwords, tokens and other secrets in a recording and replaces them, and it can cut, speed up and tidy the recording too.</p>
+<p><img src="editor.jpg" alt="The castredact editor: a terminal preview, a timeline with a selected part, and a list of secrets found in the recording" width="1280" height="822"></p>
+
+<h2>Who it is for</h2>
+<p>Anyone who records a terminal session with <a href="https://asciinema.org">asciinema</a> and wants to share it: in documentation, a bug report, a talk or a blog post. Recordings often catch things by accident, such as a token pasted into a command, a password in a configuration file or a customer name in a path. castredact helps you find and remove them before the recording leaves your computer.</p>
+
+<h2>What it does</h2>
+<ul class="cards">
+  <li><strong>Finds secrets</strong>Known token formats, private keys, passwords in settings and URLs, text typed at a password prompt, and your own words.</li>
+  <li><strong>Finds them in pieces</strong>A typed token is stored as many small events, often with colour codes between them. castredact rebuilds the screen and searches that.</li>
+  <li><strong>Keeps the layout</strong>Each hidden character becomes a <code>*</code> of the same width, so tables and boxes stay lined up.</li>
+  <li><strong>Checks the result</strong>The file is read back and scanned again before you save it.</li>
+  <li><strong>Cuts safely</strong>After a cut, the screen looks the same as it did in the original. castredact plays both versions to make sure.</li>
+  <li><strong>Edits timing</strong>Shorten long pauses, speed up a part, and add, move or rename markers. Every edit can be undone.</li>
+  <li><strong>Reads and writes both formats</strong>asciicast version 2 and 3, and it converts between them.</li>
+  <li><strong>Makes a web page</strong>One HTML file with a player inside, which works offline.</li>
+</ul>
+
+<p class="note"><strong>It can miss secrets.</strong> castredact looks for known patterns. Watch the recording yourself before you share it, and if a real key was ever shown, replace the key. Hiding it in the file does not help if someone has already seen it.</p>
+
+<h2>Three ways to use it</h2>
+<div class="table"><table>
+<tr><th>Way</th><th>Good for</th><th>Start here</th></tr>
+<tr><td>Editor in the browser</td><td>Looking at a recording, choosing what to remove, cutting by eye</td><td><a href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a></td></tr>
+<tr><td>Command line</td><td>Scripts, and checking recordings in CI</td><td><a href="cli.html">Command line</a></td></tr>
+<tr><td>Library</td><td>Your own tools, in Node.js or a browser</td><td><a href="api.html">Library</a></td></tr>
+</table></div>
+
+<h2>Your recording stays with you</h2>
+<p>The editor is a static page. It opens your file in the browser and never sends it anywhere. The page carries a security policy that tells the browser to block requests to other sites. The command line tool and the library read and write local files only.</p>
+
+<h2>How the parts fit</h2>
+<div class="table"><table>
+<tr><th>Part</th><th>What it is</th></tr>
+<tr><td>Core</td><td>A TypeScript module with no user interface code. It reads and writes recordings, edits them and finds secrets. The other two parts use it.</td></tr>
+<tr><td>Editor</td><td>A static web page: preview, timeline, list of findings and export.</td></tr>
+<tr><td>Command line tool</td><td>Three commands: <code>scrub</code>, <code>trim</code> and <code>html</code>.</td></tr>
+</table></div>
+<p>The core checks cuts with <a href="https://github.com/xtermjs/xterm.js">xterm.js</a> running without a display. Exported web pages contain <a href="https://github.com/asciinema/asciinema-player">asciinema-player</a>.</p>
+
+<h2>How secrets are found</h2>
+<ol>
+  <li>The output is played through a small terminal model. For every letter on the screen it remembers which recorded character put it there.</li>
+  <li>The lines on that screen are searched, and so are the plain output, typed input, window titles, links, markers and the header.</li>
+  <li>Each match is traced back to the exact characters in the file, and those are replaced.</li>
+  <li>Earlier drawings of the same text are followed too, because shells often redraw a word after each key.</li>
+  <li>The result is scanned again. Anything still found is reported.</li>
+</ol>
+<p>The list of what it looks for, and what it cannot find, is in the <a href="https://github.com/ragnar-lothbrok/castredact#what-the-secret-finder-looks-for">README</a>.</p>
+
+</main>
+<footer>
+  <p>castredact is open source under the MIT licence. <a href="https://github.com/ragnar-lothbrok/castredact">Source on GitHub</a>. It is not part of the asciinema project.</p>
+</footer>
+</body>
+</html>
