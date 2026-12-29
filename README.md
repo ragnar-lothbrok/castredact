@@ -30,6 +30,249 @@ castredact looks for known patterns, so it **can miss secrets**. It cannot know 
 - Add your own words to the search: customer names, host names, user names.
 - If a real key was shown in a recording, replace the key. Hiding it in the file does not help if someone has already seen it.
 
+## Architecture and design
+
+castredact has no server and no database. The editor is a set of static files, and everything it does with a recording happens inside the browser tab. The command line tool does the same work on your own computer.
+
+### Architecture diagram
+
+```mermaid
+flowchart TB
+  subgraph you["Your computer"]
+    file["Recording file (.cast)"]
+    settings["Settings file (castredact.json)"]
+    subgraph tab["Browser tab: the editor"]
+      page["Editor page"]
+      preview["Preview (xterm.js)"]
+      coreweb["Core library"]
+      page --> preview
+      page --> coreweb
+    end
+    subgraph shell["Terminal"]
+      cli["Command line tool"]
+      corecli["Core library"]
+      cli --> corecli
+    end
+    result["Results: .cast, web page (.html), animated picture (.svg)"]
+    file -->|"opened by you"| page
+    settings -->|"opened by you"| page
+    page -->|"saved by you"| result
+    file --> cli
+    settings --> cli
+    cli --> result
+  end
+  subgraph outside["Outside the project"]
+    pages["GitHub Pages: static files only"]
+    actions["GitHub Actions: test, build, publish"]
+  end
+  pages -->|"page, scripts and styles, download only"| page
+  actions -->|"publishes the site folder"| pages
+```
+
+No arrow leaves the browser tab or the terminal towards the network. GitHub Pages only hands out the files of the editor; the recording, the settings and the results stay on your computer. The page also carries a content security policy that only allows connections to the place the page itself came from.
+
+| Part | What it does | Where the code is |
+| --- | --- | --- |
+| Core library | Reads and writes recordings, edits them, finds and replaces secrets, reads the settings file, and writes the web page and the animated picture. It has no user interface code | `src/core/` |
+| Editor page | Preview, timeline, list of findings, review dialog and export dialog. It keeps the open recording and the undo steps in memory | `web/` |
+| Preview | Draws the recording at a point in time with xterm.js | `web/preview.ts` |
+| Command line tool | The commands `scrub`, `trim`, `html` and `svg`. Reads a file or standard input and writes a file or standard output | `src/cli.ts` |
+| Documentation pages | Plain HTML and CSS, copied next to the editor when the site is built | `docs/`, `scripts/copy-docs.mjs` |
+| Sample recording | A made-up recording that the editor opens at the start | `examples/`, `scripts/make-sample.mjs` |
+| Site build | Vite builds `web/` into the `site/` folder and adds the content security policy | `vite.config.ts` |
+| GitHub Actions | Runs the type check, the tests and the site build, tries the command line tool, and publishes `site/` to GitHub Pages | `.github/workflows/ci.yml` |
+
+Inside the core, `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `screen.ts` is a terminal without a display (xterm.js headless), `scan.ts` finds and replaces secrets with the help of `parser.ts`, `grid.ts` and `patterns.ts`, `settings.ts` reads the settings file, and `html.ts` and `svg.ts` write the two other export types.
+
+### Main flows
+
+Removing secrets in the editor:
+
+```mermaid
+sequenceDiagram
+  actor Person
+  participant Editor as Editor page
+  participant Core as Core library
+  Person->>Editor: Open a .cast file
+  Editor->>Core: parseCast(text)
+  Core-->>Editor: Cast
+  Editor->>Core: scan(cast, options)
+  Core-->>Editor: Findings
+  Editor-->>Person: List of possible secrets
+  Person->>Editor: Replace the ticked ones
+  Editor->>Core: redact(cast, options)
+  Note over Core: scan, replace with same-width characters, scan again
+  Core-->>Editor: New cast, removed, remaining
+  Editor-->>Person: Result of the second scan
+  Person->>Editor: Export
+  Editor->>Core: serializeCast, then parseCast of that text
+  Editor->>Core: verify(written, removed, options)
+  Core-->>Editor: What is still there
+  Editor-->>Person: Warning, or the file to save
+```
+
+Cutting a part out without changing the later screen:
+
+```mermaid
+sequenceDiagram
+  participant Caller as Editor or command line
+  participant Cut as cut()
+  participant A as Screen of the original
+  participant B as Screen of the edited copy
+  Caller->>Cut: cut(cast, from, to, mode)
+  Cut->>A: Play everything up to the end of the cut
+  A-->>Cut: Snapshot of the screen
+  Note over Cut: Put one event with the snapshot where the cut was
+  Cut->>B: Play the edited events up to the cut
+  loop Rest of the recording, in steps
+    Cut->>A: Play the next events
+    Cut->>B: Play the same events
+    Cut->>Cut: Compare the two fingerprints
+  end
+  alt Screens are equal all the way
+    Cut-->>Caller: method snapshot, exact true
+  else They differ and the mode is auto
+    Note over Cut: Keep the removed output and play it in an instant
+    Cut-->>Caller: method replay, exact true
+  else They differ and the mode is snapshot
+    Cut-->>Caller: method snapshot, exact false
+  end
+```
+
+Two simpler cases need no snapshot: a cut that runs to the end of the recording (method `trim`), and a cut whose removed part printed nothing (method `none`).
+
+### Data model
+
+There is no database. These are the structures the code works with.
+
+```mermaid
+classDiagram
+  class Cast {
+    CastVersion version
+    CastHeader header
+    CastEvent[] events
+    string[] warnings
+  }
+  class CastHeader {
+    number cols
+    number rows
+    string termType
+    string termVersion
+    Theme theme
+    number timestamp
+    number idleTimeLimit
+    string command
+    string title
+    Record env
+    string[] tags
+    Record extra
+  }
+  class Theme {
+    string fg
+    string bg
+    string palette
+  }
+  class CastEvent {
+    number time
+    string code
+    unknown data
+  }
+  class History {
+    past
+    future
+    current
+    limit
+    push(value, label)
+    undo()
+    redo()
+  }
+  class Finding {
+    string id
+    string kind
+    string label
+    string value
+    boolean random
+    Place[] places
+    number firstTime
+    number characters
+    Map marks
+  }
+  class Pattern {
+    string id
+    string label
+    RegExp regex
+    boolean random
+    accept(value, text, index)
+  }
+  class Settings {
+    string[] words
+    string[] skip
+    string[] allow
+    boolean random
+  }
+  class RedactResult {
+    Cast cast
+    Finding[] removed
+    Finding[] kept
+    Finding[] remaining
+  }
+  class CutResult {
+    Cast cast
+    string method
+    boolean exact
+  }
+  Cast "1" *-- "1" CastHeader
+  Cast "1" *-- "many" CastEvent
+  CastHeader "1" o-- "0..1" Theme
+  History "1" o-- "many" Cast : undo and redo steps
+  Finding "many" ..> "1" Cast : marks point into
+  Finding "many" ..> "1" Pattern : kind is the pattern id
+  Settings ..> Pattern : skip names pattern ids
+  RedactResult "1" o-- "1" Cast
+  RedactResult "1" o-- "many" Finding
+  CutResult "1" o-- "1" Cast
+```
+
+- **Cast** is one recording in one shape, whichever version the file used. Event times are seconds from the start. Header fields that castredact does not know are kept in `extra` and written back unchanged. An edit never changes a `Cast`; it returns a new one.
+- **CastEvent** codes are `o` output, `i` input, `m` marker, `r` resize and `x` exit. Other codes are kept as they are.
+- **Finding** is one possible secret. `marks` holds, for each text in the recording, the character positions to hide. Besides the patterns, a finding can have the kind `word`, `hidden-prompt`, `env` or `clipboard`.
+- **Settings** is the content of `castredact.json`.
+
+Where state is kept:
+
+| State | Where | How long |
+| --- | --- | --- |
+| The open recording and up to 200 undo steps | Memory of the browser tab | Until the tab is closed or another file is opened |
+| Findings and the list of what was already replaced | Memory of the browser tab | Until the tab is closed or another file is opened |
+| Values marked as not a secret and the choices under "What to look for" | Memory of the browser tab | Until the tab is closed |
+| Words, kinds to skip, allowed values, the random-text switch | The file `castredact.json`, only when you save it or write it yourself | As long as you keep the file |
+| Anything in the command line tool | Memory of one run | Until the command ends |
+
+The editor does not use localStorage, cookies or the address of the page to keep anything.
+
+Files read and written:
+
+| File | Read | Written | Notes |
+| --- | --- | --- | --- |
+| asciicast version 2 (`.cast`) | Yes | Yes | One JSON header line, then one JSON line per event with the time since the start |
+| asciicast version 3 (`.cast`) | Yes | Yes | The same, with the time since the previous event, and comment lines that start with `#` |
+| `castredact.json` | Yes | Yes, from the editor | A JSON object with `words`, `skip`, `allow` and `random` |
+| Web page (`.html`) | No | Yes | The recording and asciinema-player in one file |
+| Animated picture (`.svg`) | No | Yes | One picture per change of the screen, moved by a CSS animation |
+
+### Design decisions
+
+- **No server.** A recording can hold secrets, so it should not be sent anywhere. Static files are also free to host and easy to check.
+- **One core for the editor and the command line.** Both give the same result, and the core can be tested without a browser.
+- **Edits return a new recording.** Undo and redo are then a list of earlier values, and a failed edit cannot leave a recording half changed.
+- **One shape in memory for both versions.** Every edit is written once, and converting is reading one version and writing the other.
+- **Secrets are searched on a rebuilt screen, not in the raw text.** A typed token is stored as many small events with colour codes between them, so a search of the raw text would miss it.
+- **Hidden characters keep their width.** Tables and boxes stay lined up, and no event has to be moved or removed.
+- **The result is scanned again, and once more at export.** Undo can bring a secret back, and hiding one match can uncover another.
+- **A cut is checked by playing both versions.** Output before a cut decides what the later screen looks like. If a snapshot does not give the same screens, the removed output is kept and played in an instant instead.
+- **Nothing is remembered between visits.** The page promises that the recording stays with you, so settings live in a file that you save yourself.
+- **Unknown entries in the settings file are an error.** A typing mistake cannot switch a check off without anyone noticing.
+
 ## Requirements
 
 - The editor needs a current browser: Chrome, Edge, Firefox or Safari. There is nothing to install and no account.

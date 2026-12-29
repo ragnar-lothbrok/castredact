@@ -76,9 +76,10 @@ cd castredact</code></pre></li>
 <tr><th>Part</th><th>What it is</th></tr>
 <tr><td>Core</td><td>A TypeScript module with no user interface code. It reads and writes recordings, edits them and finds secrets. The other two parts use it.</td></tr>
 <tr><td>Editor</td><td>A static web page: preview, timeline, list of findings and export.</td></tr>
-<tr><td>Command line tool</td><td>Three commands: <code>scrub</code>, <code>trim</code> and <code>html</code>.</td></tr>
+<tr><td>Command line tool</td><td>Four commands: <code>scrub</code>, <code>trim</code>, <code>html</code> and <code>svg</code>.</td></tr>
 </table></div>
 <p>The core checks cuts with <a href="https://github.com/xtermjs/xterm.js">xterm.js</a> running without a display. Exported web pages contain <a href="https://github.com/asciinema/asciinema-player">asciinema-player</a>.</p>
+<p>Diagrams of the parts, the main flows and the data model are in the README, under <a href="https://github.com/ragnar-lothbrok/castredact#architecture-and-design">Architecture and design</a>.</p>
 
 <h2>How secrets are found</h2>
 <ol>
