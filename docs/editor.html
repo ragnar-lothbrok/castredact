@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using the editor - castredact</title>
+<meta name="description" content="How to open a recording, remove secrets, cut and shorten it, and export it in the castredact editor.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html">castredact</a>
+  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="editor.html" aria-current="page">Editor</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
+  <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
+</header>
+<main>
+<h1>Using the editor</h1>
+<p class="lead">From opening a recording to a file you can share. Nothing has to be installed, and your recording stays in the browser.</p>
+<img src="editor.jpg" alt="The editor with the sample recording: preview, timeline and the list of possible secrets">
+<h2 id="steps">Step by step</h2>
+<ol>
+  <li>Open <a href="https://ragnar-lothbrok.github.io/castredact/">the editor</a>. It starts with a sample recording, so you can try everything first.</li>
+  <li>Choose <strong>Open file</strong>, or drop a <code>.cast</code> file on the page.</li>
+  <li>Look at <strong>Secrets</strong> on the right. It lists what was found. The time next to a finding takes you to where it is on screen.</li>
+  <li>Add names that only you know, one per line, such as a customer or a server, and choose <strong>Scan again</strong>.</li>
+  <li>Choose <strong>Review one by one</strong> to see each finding before and after, and decide: <strong>Replace</strong>, <strong>Not a secret</strong> or <strong>Skip</strong>. To replace everything that is ticked in one go, use the red button under the list.</li>
+  <li>Play the recording. If you see something that was missed, select it in the preview with the mouse and choose <strong>Hide selected text</strong>. It is replaced everywhere it appears.</li>
+  <li>To cut a part out, drag over it on the timeline and choose <strong>Cut</strong>. <strong>Keep only this</strong>, <strong>Change speed</strong> and <strong>Shorten pauses</strong> work in the same way. <strong>Undo</strong> takes back any step.</li>
+  <li>Choose <strong>Export</strong>. The file is scanned once more, and the dialog tells you if something is still in it. Pick a file type and choose <strong>Download</strong>.</li>
+  <li>Watch the exported file once before you share it.</li>
+</ol>
+<p class="note"><strong>It can miss secrets.</strong> Watch the recording yourself, and replace any real key that was ever on screen.</p>
+
+<h2>Which file type to choose</h2>
+<div class="table"><table>
+<tr><th>File type</th><th>Good for</th></tr>
+<tr><td>.cast version 3</td><td>asciinema 3.0 and later.</td></tr>
+<tr><td>.cast version 2</td><td>Older versions of asciinema and other players.</td></tr>
+<tr><td>Web page</td><td>A page of your own, or to send someone one file that works offline. It has a player with a pause button.</td></tr>
+<tr><td>Animated picture (SVG)</td><td>A README on GitHub. Sharp at any size and small.</td></tr>
+<tr><td>GIF</td><td>Chat and slides that do not show SVG. Larger, and the text is not sharp when it is enlarged.</td></tr>
+</table></div>
+
+<h2>Keys</h2>
+<p>They work while no text field or dialog is open.</p>
+<div class="table"><table>
+<tr><th>Key</th><th>Action</th></tr>
+<tr><td>Space</td><td>Play or pause</td></tr>
+<tr><td>Left, Right</td><td>Move half a second (with Shift: 5 seconds)</td></tr>
+<tr><td>I, O</td><td>Start or end the selection here</td></tr>
+<tr><td>Delete</td><td>Cut the selection</td></tr>
+<tr><td>M</td><td>Add a marker</td></tr>
+<tr><td>Ctrl/Cmd + Z, Shift + Ctrl/Cmd + Z</td><td>Undo, redo</td></tr>
+</table></div>
+
+<h2>When something does not work</h2>
+<div class="table"><table>
+<tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>The page says it could not open the file</td><td>The file is not asciicast version 2 or 3. The message names the line that could not be read. Version 1 files are not supported.</td></tr>
+<tr><td>A secret was not found</td><td>Select it in the preview and choose <strong>Hide selected text</strong>, or add it as a word. On the command line, use <code>--word</code>.</td></tr>
+<tr><td>Harmless text is listed</td><td>Choose <strong>Not a secret</strong> in the review, or switch that kind off under <strong>What to look for</strong>. On the command line, use <code>--allow</code> or <code>--skip</code>.</td></tr>
+<tr><td>After a cut, the page says that the removed output is still in the file</td><td>The screen could not be copied exactly, so the output was kept and plays in an instant. Scan again before you share the file.</td></tr>
+<tr><td><code>npx</code> takes long or fails the first time</td><td>It builds castredact on your computer, which needs Node.js 20 or later and access to npm and GitHub. Run it again, or clone the repository as in <a href="index.html#run">Run it locally</a>.</td></tr>
+<tr><td>The command line tool says that an option belongs to another command</td><td>It refuses options that would do nothing. To hide a word in a web page, run <code>scrub --word</code> first and <code>html</code> on the result.</td></tr>
+<tr><td>The GIF takes a while</td><td>Every picture is drawn and packed in the page. Shorten long parts first, or choose SVG.</td></tr>
+</table></div>
+
+</main>
+<footer>
+  <p>castredact is open source under the MIT licence. <a href="https://github.com/ragnar-lothbrok/castredact">Source on GitHub</a>. It is not part of the asciinema project.</p>
+</footer>
+</body>
+</html>

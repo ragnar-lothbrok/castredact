@@ -2,7 +2,7 @@ import './style.css';
 import sample from '../examples/deploy-demo.cast?raw';
 import {
   addMarker, conversionNotes, cut, duration, emptySettings, History, KINDS, limitIdle, listMarkers, moveMarker, parseCast, parseSettings, redact, removeInput, removeMarker,
-  renameMarker, scan, screenAt, serializeCast, serializeSettings, SETTINGS_FILE, setSpeed, toHtml, toSvg, trim, verify, wordFromSelection,
+  renameMarker, scan, screenAt, serializeCast, serializeSettings, SETTINGS_FILE, setSpeed, toGif, toHtml, toSvg, trim, verify, wordFromSelection,
   type Cast, type CastVersion, type CutResult, type Finding, type ScanOptions, type Settings,
 } from '../src/core/index.js';
 import { Preview } from './preview.js';
@@ -33,7 +33,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const words = () => $<HTMLTextAreaElement>('words').value.split('\n').map((w) => w.trim()).filter(Boolean);
 // What to look for. Kept only while the page is open; the reader can save it to a file.
 let settings: Settings = emptySettings();
-const scanOptions = (): ScanOptions => ({ words: words(), skip: settings.skip, allow: settings.allow, random: settings.random });
+// Values marked as not a secret in this recording. They do not carry over to the next one,
+// where the same text could be a real secret, unless the reader saves them to the settings file.
+let marked: string[] = [];
+const allowed = () => [...new Set([...settings.allow, ...marked])];
+const scanOptions = (): ScanOptions => ({ words: words(), skip: settings.skip, allow: allowed(), random: settings.random });
 const round = (t: number) => Math.round(t * 100) / 100;
 
 function say(text: string, warn = false) {
@@ -58,6 +62,7 @@ function open(text: string, name: string) {
   now = 0;
   range = undefined;
   removed = [];
+  marked = [];
   unticked.clear();
   if (next.header.idleTimeLimit) input('idle').value = String(next.header.idleTimeLimit);
   say(next.warnings.join(' '));
@@ -427,7 +432,7 @@ const doRedact = () =>
     commit(r.cast, 'Replace secrets');
     say(
       r.remaining.length
-        ? `Replaced ${plural(r.removed.length, 'secret')}, but the second scan found ${plural(r.remaining.length, 'more match')}. Check the list.`
+        ? `Replaced ${plural(r.removed.length, 'secret')}, but the second scan found ${plural(r.remaining.length, 'possible secret')}. Check the list.`
         : `Replaced ${plural(r.removed.length, 'secret')}. A second scan did not find ${r.removed.length === 1 ? 'it' : 'them'} again.`,
       r.remaining.length > 0,
     );
@@ -456,7 +461,7 @@ const hideSelection = () =>
 // Settings ----------------------------------------------------------------
 
 function drawSettings() {
-  const n = settings.allow.length;
+  const n = allowed().length;
   $('allow-info').hidden = !n;
   $('allow-info').firstElementChild!.textContent = `${plural(n, 'value')} ${n === 1 ? 'is' : 'are'} marked as not a secret and no longer listed.`;
   $('kind-list').replaceChildren(
@@ -493,7 +498,7 @@ async function openSettings(file: File | undefined) {
   }
 }
 
-function save(text: string, name: string, type: string) {
+function save(text: BlobPart, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
@@ -503,6 +508,8 @@ function save(text: string, name: string, type: string) {
 }
 
 function saveSettings() {
+  settings = { ...settings, allow: allowed() };
+  marked = [];
   save(serializeSettings({ ...settings, words: words() }), SETTINGS_FILE, 'application/json');
   say(`Saved ${SETTINGS_FILE}. Keep it next to your recordings, and the command line tool will use it too.`);
 }
@@ -551,7 +558,15 @@ function startReview() {
   setPlaying(false);
   reviewing = { ids: findings.map((f) => f.id), at: 0, replaced: 0, allowed: 0, skipped: 0 };
   reviewDialog().showModal();
-  void showReview();
+  void busy(nextReview);
+}
+
+/** Shows the next finding. The buttons wait until it is on screen, so a quick second click cannot decide about one nobody saw. */
+async function nextReview() {
+  const buttons = ['review-replace', 'review-allow', 'review-skip'].map(button);
+  for (const b of buttons) b.disabled = true;
+  await showReview();
+  for (const b of buttons) b.disabled = false;
 }
 
 const review = (action: 'replace' | 'allow' | 'skip') =>
@@ -565,12 +580,12 @@ const review = (action: 'replace' | 'allow' | 'skip') =>
       commit(done.cast, 'Replace secret');
       r.replaced++;
     } else if (action === 'allow') {
-      settings = { ...settings, allow: [...settings.allow, f.value.trim()] };
+      marked = [...marked, f.value.trim()];
       runScan();
       r.allowed++;
     } else r.skipped++;
     r.at++;
-    await showReview();
+    await nextReview();
   });
 
 // Export ----------------------------------------------------------------
@@ -583,7 +598,7 @@ function withTitle(): Cast {
 }
 
 function checkExport() {
-  const version = (kind() === 'html' || kind() === 'svg' ? cast().version : Number(kind())) as CastVersion;
+  const version = (Number(kind()) || cast().version) as CastVersion;
   // Read back exactly what will be written, and scan that. Undo can bring a secret back,
   // so anything removed earlier is looked for again.
   const written = parseCast(serializeCast(withTitle(), version));
@@ -602,7 +617,7 @@ function checkExport() {
 async function download() {
   const c = withTitle();
   const base = fileName.replace(/\.(cast|json|txt)$/i, '') || 'recording';
-  let text: string;
+  let text: BlobPart;
   let name: string;
   if (kind() === 'html') {
     const [js, css, license] = await Promise.all([
@@ -615,11 +630,16 @@ async function download() {
   } else if (kind() === 'svg') {
     text = (await toSvg(c)).svg;
     name = `${base}.svg`;
+  } else if (kind() === 'gif') {
+    const r = await toGif(c, (width, height) => Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })!);
+    text = r.gif as Uint8Array<ArrayBuffer>;
+    name = `${base}.gif`;
   } else {
     text = serializeCast(c, Number(kind()) as CastVersion);
     name = `${base}-edited.cast`;
   }
-  save(text, name, kind() === 'html' ? 'text/html' : kind() === 'svg' ? 'image/svg+xml' : 'application/x-asciicast');
+  const types: Record<string, string> = { html: 'text/html', svg: 'image/svg+xml', gif: 'image/gif' };
+  save(text, name, types[kind()] ?? 'application/x-asciicast');
   if (c !== cast()) commit(c, 'Change title');
   saved = cast();
   $<HTMLDialogElement>('export-dialog').close();
@@ -691,6 +711,7 @@ click('review-skip', () => review('skip'));
 reviewDialog().addEventListener('close', () => (reviewing = undefined));
 click('allow-clear', () => {
   settings = { ...settings, allow: [] };
+  marked = [];
   runScan();
   say('Nothing is marked as not a secret any more.');
 });
@@ -718,12 +739,16 @@ input('title').addEventListener('keydown', (e) => {
 });
 click('download', () => {
   button('download').disabled = true;
+  button('download').textContent = 'Saving';
   download()
     .catch((e: Error) => {
       $('export-check').classList.add('warn');
       $('export-check').textContent = `The file could not be saved. ${e.message}`;
     })
-    .finally(() => (button('download').disabled = false));
+    .finally(() => {
+      button('download').disabled = false;
+      button('download').textContent = 'Download';
+    });
 });
 for (const id of ['from', 'to']) {
   input(id).addEventListener('change', () => {
@@ -735,7 +760,8 @@ for (const id of ['from', 'to']) {
 
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
-  if ($<HTMLDialogElement>('export-dialog').open || t.closest('input, textarea, select')) return;
+  // While a dialog is open, a key must not change the recording behind it.
+  if (document.querySelector('dialog[open]') || t.closest('input, textarea, select')) return;
   const key = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && key === 'z') (e.shiftKey ? redo : undo)();
   else if ((e.metaKey || e.ctrlKey) && key === 'y') redo();

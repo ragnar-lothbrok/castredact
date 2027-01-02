@@ -10,7 +10,7 @@
 <body>
 <header>
   <a class="brand" href="index.html">castredact</a>
-  <nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
+  <nav aria-label="Documentation"><a href="index.html" aria-current="page">Overview</a><a href="editor.html">Editor</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
   <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
 </header>
 <main>
@@ -34,7 +34,7 @@
   <li><strong>Lets you review</strong>Go through the findings one by one, see the screen before and after, and mark the ones that are not secrets.</li>
   <li><strong>Shares settings</strong>Your words, the kinds to skip and the values that are not secrets live in one <a href="cli.html#settings">settings file</a>, read by the editor and the command line tool.</li>
   <li><strong>Makes a web page</strong>One HTML file with a player inside, which works offline.</li>
-  <li><strong>Makes an animated picture</strong>One <a href="cli.html#svg">SVG file</a> that plays by itself, for a README or a chat.</li>
+  <li><strong>Makes an animated picture</strong>One <a href="cli.html#svg">SVG file</a> that plays by itself, or a GIF from the editor, for a README or a chat.</li>
 </ul>
 
 <p class="note"><strong>It can miss secrets.</strong> castredact looks for known patterns. Watch the recording yourself before you share it, and if a real key was ever shown, replace the key. Hiding it in the file does not help if someone has already seen it.</p>
@@ -42,14 +42,14 @@
 <h2>Three ways to use it</h2>
 <div class="table"><table>
 <tr><th>Way</th><th>Good for</th><th>Start here</th></tr>
-<tr><td>Editor in the browser</td><td>Looking at a recording, choosing what to remove, cutting by eye</td><td><a href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a></td></tr>
+<tr><td>Editor in the browser</td><td>Looking at a recording, choosing what to remove, cutting by eye</td><td><a href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>, or read <a href="editor.html">how to use it</a></td></tr>
 <tr><td>Command line</td><td>Scripts, and checking recordings in CI</td><td><a href="cli.html">Command line</a></td></tr>
 <tr><td>Library</td><td>Your own tools, in Node.js or a browser</td><td><a href="api.html">Library</a></td></tr>
 </table></div>
 <p>To run the editor on your own computer, see <a href="#run">Run it locally</a>.</p>
 
 <h2 id="run">Run it locally</h2>
-<p>You need <a href="https://nodejs.org">Node.js</a> 20 or later (it comes with npm) and git. There is no database, no account and nothing to configure.</p>
+<p>You need <a href="https://nodejs.org">Node.js</a> 22.12 or later (it comes with npm) and git. There is no database, no account and nothing to configure.</p>
 <ol>
   <li><p>Get the code.</p>
 <pre><code>git clone https://github.com/ragnar-lothbrok/castredact.git
@@ -72,6 +72,7 @@ cd castredact</code></pre></li>
 <p>The editor is a static page. It opens your file in the browser and never sends it anywhere. The page carries a security policy that tells the browser to block requests to other sites. The command line tool and the library read and write local files only.</p>
 
 <h2>How the parts fit</h2>
+<p><img src="diagrams/architecture.svg" alt="Files go into the browser tab or the terminal and results come out. Nothing goes from there to the network."></p>
 <div class="table"><table>
 <tr><th>Part</th><th>What it is</th></tr>
 <tr><td>Core</td><td>A TypeScript module with no user interface code. It reads and writes recordings, edits them and finds secrets. The other two parts use it.</td></tr>
@@ -79,7 +80,7 @@ cd castredact</code></pre></li>
 <tr><td>Command line tool</td><td>Four commands: <code>scrub</code>, <code>trim</code>, <code>html</code> and <code>svg</code>.</td></tr>
 </table></div>
 <p>The core checks cuts with <a href="https://github.com/xtermjs/xterm.js">xterm.js</a> running without a display. Exported web pages contain <a href="https://github.com/asciinema/asciinema-player">asciinema-player</a>.</p>
-<p>Diagrams of the parts, the main flows and the data model are in the README, under <a href="https://github.com/ragnar-lothbrok/castredact#architecture-and-design">Architecture and design</a>.</p>
+<p>Diagrams of removing secrets, of a cut and of the data model are in the README, under <a href="https://github.com/ragnar-lothbrok/castredact#architecture-and-design">Architecture and design</a>.</p>
 
 <h2>How secrets are found</h2>
 <ol>

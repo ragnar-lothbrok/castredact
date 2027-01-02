@@ -1,0 +1,94 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="data-model" name="The structures castredact works with">
+    <mxGraphModel dx="1000" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1180" pageHeight="650" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="History" value="&#60;b&#62;History&#60;/b&#62;&#60;br&#62;past&#60;br&#62;future&#60;br&#62;current&#60;br&#62;limit&#60;br&#62;push(value, label)&#60;br&#62;undo()&#60;br&#62;redo()" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#f3f4f6;strokeColor=#6b7280;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="220" height="162" as="geometry"/>
+        </mxCell>
+        <mxCell id="Cast" value="&#60;b&#62;Cast&#60;/b&#62;&#60;br&#62;version: 2 or 3&#60;br&#62;header: CastHeader&#60;br&#62;events: CastEvent[]&#60;br&#62;warnings: string[]" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="20" y="260" width="220" height="108" as="geometry"/>
+        </mxCell>
+        <mxCell id="CastEvent" value="&#60;b&#62;CastEvent&#60;/b&#62;&#60;br&#62;time: number&#60;br&#62;code: string&#60;br&#62;data: unknown" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="20" y="450" width="220" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="CutResult" value="&#60;b&#62;CutResult&#60;/b&#62;&#60;br&#62;cast: Cast&#60;br&#62;method: string&#60;br&#62;exact: boolean" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#dcfce7;strokeColor=#16a34a;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="340" y="20" width="220" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="CastHeader" value="&#60;b&#62;CastHeader&#60;/b&#62;&#60;br&#62;cols: number&#60;br&#62;rows: number&#60;br&#62;termType?: string&#60;br&#62;termVersion?: string&#60;br&#62;theme?: Theme&#60;br&#62;timestamp?: number&#60;br&#62;idleTimeLimit?: number&#60;br&#62;command?: string&#60;br&#62;title?: string&#60;br&#62;env?: Record&#60;br&#62;tags?: string[]&#60;br&#62;extra: Record" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="340" y="210" width="220" height="252" as="geometry"/>
+        </mxCell>
+        <mxCell id="Theme" value="&#60;b&#62;Theme&#60;/b&#62;&#60;br&#62;fg: string&#60;br&#62;bg: string&#60;br&#62;palette: string" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#dbeafe;strokeColor=#3b82f6;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="340" y="520" width="220" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="RedactResult" value="&#60;b&#62;RedactResult&#60;/b&#62;&#60;br&#62;cast: Cast&#60;br&#62;removed: Finding[]&#60;br&#62;kept: Finding[]&#60;br&#62;remaining: Finding[]" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#dcfce7;strokeColor=#16a34a;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="650" y="20" width="220" height="108" as="geometry"/>
+        </mxCell>
+        <mxCell id="Finding" value="&#60;b&#62;Finding&#60;/b&#62;&#60;br&#62;id: string&#60;br&#62;kind: string&#60;br&#62;label: string&#60;br&#62;value: string&#60;br&#62;random: boolean&#60;br&#62;places: Place[]&#60;br&#62;firstTime?: number&#60;br&#62;characters: number&#60;br&#62;marks: Map" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#fef3c7;strokeColor=#d97706;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="650" y="210" width="220" height="198" as="geometry"/>
+        </mxCell>
+        <mxCell id="Pattern" value="&#60;b&#62;Pattern&#60;/b&#62;&#60;br&#62;id: string&#60;br&#62;label: string&#60;br&#62;regex: RegExp&#60;br&#62;random: boolean&#60;br&#62;accept?(value, text, index)" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#fef3c7;strokeColor=#d97706;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="940" y="210" width="220" height="126" as="geometry"/>
+        </mxCell>
+        <mxCell id="Settings" value="&#60;b&#62;Settings&#60;/b&#62;&#60;br&#62;words: string[]&#60;br&#62;skip: string[]&#60;br&#62;allow: string[]&#60;br&#62;random: boolean" style="rounded=0;align=left;verticalAlign=top;spacingLeft=6;spacingTop=3;html=1;whiteSpace=wrap;fillColor=#ede9fe;strokeColor=#7c3aed;fontColor=#1f2937;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="940" y="420" width="220" height="108" as="geometry"/>
+        </mxCell>
+        <mxCell id="link-2" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="History" target="Cast" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="130" y="182" as="sourcePoint"/><mxPoint x="130" y="260" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="link-3" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="Cast" target="CastEvent" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="130" y="368" as="sourcePoint"/><mxPoint x="130" y="450" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="link-4" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.4984;entryDx=0;entryDy=0;" edge="1" source="Cast" target="CastHeader" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="240" y="335.6" as="sourcePoint"/><mxPoint x="340" y="335.59680000000003" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="link-5" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="CastHeader" target="Theme" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="450" y="462" as="sourcePoint"/><mxPoint x="450" y="520" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="link-6" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.15;entryDx=0;entryDy=0;" edge="1" source="CutResult" target="Cast" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="340" y="65" as="sourcePoint"/><mxPoint x="240" y="276.2" as="targetPoint"/><Array as="points"><mxPoint x="270" y="65"/><mxPoint x="270" y="276.2"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="link-7" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.35;entryDx=0;entryDy=0;" edge="1" source="RedactResult" target="Cast" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="650" y="106.4" as="sourcePoint"/><mxPoint x="240" y="297.8" as="targetPoint"/><Array as="points"><mxPoint x="605" y="106.4"/><mxPoint x="605" y="160"/><mxPoint x="290" y="160"/><mxPoint x="290" y="297.8"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="link-8" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" source="RedactResult" target="Finding" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="760" y="128" as="sourcePoint"/><mxPoint x="760" y="210" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="link-9" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.9;entryDx=0;entryDy=0;" edge="1" source="Finding" target="Cast" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="760" y="408" as="sourcePoint"/><mxPoint x="240" y="357.2" as="targetPoint"/><Array as="points"><mxPoint x="760" y="630"/><mxPoint x="280" y="630"/><mxPoint x="280" y="357.2"/></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="link-10" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;dashed=1;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.393;entryDx=0;entryDy=0;" edge="1" source="Finding" target="Pattern" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="870" y="259.5" as="sourcePoint"/><mxPoint x="940" y="259.51800000000003" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="link-11" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#4b5563;dashed=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" source="Settings" target="Pattern" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="1050" y="420" as="sourcePoint"/><mxPoint x="1050" y="336" as="targetPoint"/></mxGeometry>
+        </mxCell>
+        <mxCell id="label-12" value="one per undo step" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="77.55" y="203" width="104.9" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-13" value="many" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="114.6" y="391" width="30.8" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-14" value="one" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="302.45" y="317" width="25.1" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-15" value="0 or 1" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="428.9" y="473" width="42.2" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-16" value="many" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="744.6" y="151" width="30.8" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-17" value="marks: which characters of the recording to hide" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="519.2" y="621" width="281.6" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-18" value="kind" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="889.6" y="241.50900000000001" width="30.8" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="label-19" value="skip: pattern ids" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#1f2937;labelBackgroundColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="997.55" y="360" width="104.9" height="18" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -10,7 +10,7 @@
 <body>
 <header>
   <a class="brand" href="index.html">castredact</a>
-  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="cli.html" aria-current="page">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
+  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="editor.html">Editor</a><a href="cli.html" aria-current="page">Command line</a><a href="format.html">File formats</a><a href="api.html">Library</a></nav>
   <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
 </header>
 <main>
@@ -117,6 +117,7 @@ castredact trim demo.cast -o part.cast --start 5 --end 30</code></pre>
 <p>Changes that come faster than the rate are joined into one picture. A recording that would need more than 1,200 pictures gets a lower rate, and castredact says so. The cursor is not drawn, there is no pause button, and the text uses the reader's own monospace font. Scrub the recording first: the picture holds whatever text the recording shows.</p>
 
 <h2>Options for every command</h2>
+<p>An option that belongs to another command is refused with exit code 2, so <code>html --word</code> cannot look as if it hid something.</p>
 <div class="table"><table>
 <tr><th>Option</th><th>What it does</th></tr>
 <tr><td><code>-o</code>, <code>--output &lt;file&gt;</code></td><td>Where to write the result.</td></tr>

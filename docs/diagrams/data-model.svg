@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 650" width="1180" height="650" role="img" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2937">
+<title>The structures castredact works with</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 1L10 5L0 9Z" fill="#4b5563"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="20" y="20" width="220" height="162" rx="0" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="28" y="39" font-weight="bold">History</text>
+<path d="M20 47H240" stroke="#6b7280"/>
+<text x="28" y="63">past</text>
+<text x="28" y="81">future</text>
+<text x="28" y="99">current</text>
+<text x="28" y="117">limit</text>
+<text x="28" y="135">push(value, label)</text>
+<text x="28" y="153">undo()</text>
+<text x="28" y="171">redo()</text>
+<rect x="20" y="260" width="220" height="108" rx="0" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="28" y="279" font-weight="bold">Cast</text>
+<path d="M20 287H240" stroke="#3b82f6"/>
+<text x="28" y="303">version: 2 or 3</text>
+<text x="28" y="321">header: CastHeader</text>
+<text x="28" y="339">events: CastEvent[]</text>
+<text x="28" y="357">warnings: string[]</text>
+<rect x="20" y="450" width="220" height="90" rx="0" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="28" y="469" font-weight="bold">CastEvent</text>
+<path d="M20 477H240" stroke="#3b82f6"/>
+<text x="28" y="493">time: number</text>
+<text x="28" y="511">code: string</text>
+<text x="28" y="529">data: unknown</text>
+<rect x="340" y="20" width="220" height="90" rx="0" fill="#dcfce7" stroke="#16a34a"/>
+<text x="348" y="39" font-weight="bold">CutResult</text>
+<path d="M340 47H560" stroke="#16a34a"/>
+<text x="348" y="63">cast: Cast</text>
+<text x="348" y="81">method: string</text>
+<text x="348" y="99">exact: boolean</text>
+<rect x="340" y="210" width="220" height="252" rx="0" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="348" y="229" font-weight="bold">CastHeader</text>
+<path d="M340 237H560" stroke="#3b82f6"/>
+<text x="348" y="253">cols: number</text>
+<text x="348" y="271">rows: number</text>
+<text x="348" y="289">termType?: string</text>
+<text x="348" y="307">termVersion?: string</text>
+<text x="348" y="325">theme?: Theme</text>
+<text x="348" y="343">timestamp?: number</text>
+<text x="348" y="361">idleTimeLimit?: number</text>
+<text x="348" y="379">command?: string</text>
+<text x="348" y="397">title?: string</text>
+<text x="348" y="415">env?: Record</text>
+<text x="348" y="433">tags?: string[]</text>
+<text x="348" y="451">extra: Record</text>
+<rect x="340" y="520" width="220" height="90" rx="0" fill="#dbeafe" stroke="#3b82f6"/>
+<text x="348" y="539" font-weight="bold">Theme</text>
+<path d="M340 547H560" stroke="#3b82f6"/>
+<text x="348" y="563">fg: string</text>
+<text x="348" y="581">bg: string</text>
+<text x="348" y="599">palette: string</text>
+<rect x="650" y="20" width="220" height="108" rx="0" fill="#dcfce7" stroke="#16a34a"/>
+<text x="658" y="39" font-weight="bold">RedactResult</text>
+<path d="M650 47H870" stroke="#16a34a"/>
+<text x="658" y="63">cast: Cast</text>
+<text x="658" y="81">removed: Finding[]</text>
+<text x="658" y="99">kept: Finding[]</text>
+<text x="658" y="117">remaining: Finding[]</text>
+<rect x="650" y="210" width="220" height="198" rx="0" fill="#fef3c7" stroke="#d97706"/>
+<text x="658" y="229" font-weight="bold">Finding</text>
+<path d="M650 237H870" stroke="#d97706"/>
+<text x="658" y="253">id: string</text>
+<text x="658" y="271">kind: string</text>
+<text x="658" y="289">label: string</text>
+<text x="658" y="307">value: string</text>
+<text x="658" y="325">random: boolean</text>
+<text x="658" y="343">places: Place[]</text>
+<text x="658" y="361">firstTime?: number</text>
+<text x="658" y="379">characters: number</text>
+<text x="658" y="397">marks: Map</text>
+<rect x="940" y="210" width="220" height="126" rx="0" fill="#fef3c7" stroke="#d97706"/>
+<text x="948" y="229" font-weight="bold">Pattern</text>
+<path d="M940 237H1160" stroke="#d97706"/>
+<text x="948" y="253">id: string</text>
+<text x="948" y="271">label: string</text>
+<text x="948" y="289">regex: RegExp</text>
+<text x="948" y="307">random: boolean</text>
+<text x="948" y="325">accept?(value, text, index)</text>
+<rect x="940" y="420" width="220" height="108" rx="0" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="948" y="439" font-weight="bold">Settings</text>
+<path d="M940 447H1160" stroke="#7c3aed"/>
+<text x="948" y="463">words: string[]</text>
+<text x="948" y="481">skip: string[]</text>
+<text x="948" y="499">allow: string[]</text>
+<text x="948" y="517">random: boolean</text>
+<path d="M130 182L130 260" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M130 368L130 450" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M240 335.6L340 335.59680000000003" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M450 462L450 520" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M340 65L270 65L270 276.2L240 276.2" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M650 106.4L605 106.4L605 160L290 160L290 297.8L240 297.8" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M760 128L760 210" fill="none" stroke="#4b5563" marker-end="url(#arrow)"/>
+<path d="M760 408L760 630L280 630L280 357.2L240 357.2" fill="none" stroke="#4b5563" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<path d="M870 259.5L940 259.51800000000003" fill="none" stroke="#4b5563" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<path d="M1050 420L1050 336" fill="none" stroke="#4b5563" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<rect x="77.55" y="204" width="104.9" height="16" fill="#ffffff"/>
+<text x="130" y="216" text-anchor="middle" font-size="12">one per undo step</text>
+<rect x="114.6" y="392" width="30.8" height="16" fill="#ffffff"/>
+<text x="130" y="404" text-anchor="middle" font-size="12">many</text>
+<rect x="302.45" y="318" width="25.1" height="16" fill="#ffffff"/>
+<text x="315" y="330" text-anchor="middle" font-size="12">one</text>
+<rect x="428.9" y="474" width="42.2" height="16" fill="#ffffff"/>
+<text x="450" y="486" text-anchor="middle" font-size="12">0 or 1</text>
+<rect x="744.6" y="152" width="30.8" height="16" fill="#ffffff"/>
+<text x="760" y="164" text-anchor="middle" font-size="12">many</text>
+<rect x="519.2" y="622" width="281.6" height="16" fill="#ffffff"/>
+<text x="660" y="634" text-anchor="middle" font-size="12">marks: which characters of the recording to hide</text>
+<rect x="889.6" y="242.50900000000001" width="30.8" height="16" fill="#ffffff"/>
+<text x="905" y="254.50900000000001" text-anchor="middle" font-size="12">kind</text>
+<rect x="997.55" y="361" width="104.9" height="16" fill="#ffffff"/>
+<text x="1050" y="373" text-anchor="middle" font-size="12">skip: pattern ids</text>
+</svg>

@@ -36,6 +36,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sample": "node scripts/make-sample.mjs",
+    "diagrams": "node scripts/make-diagrams.mjs",
     "prepare": "npm run build"
   },
   "dependencies": {
@@ -46,6 +47,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@xterm/xterm": "^6.0.0",
+    "jsdom": "^29.1.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

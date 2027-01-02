@@ -10,7 +10,7 @@
 <body>
 <header>
   <a class="brand" href="index.html">castredact</a>
-  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html" aria-current="page">Library</a></nav>
+  <nav aria-label="Documentation"><a href="index.html">Overview</a><a href="editor.html">Editor</a><a href="cli.html">Command line</a><a href="format.html">File formats</a><a href="api.html" aria-current="page">Library</a></nav>
   <a class="open" href="https://ragnar-lothbrok.github.io/castredact/">Open the editor</a>
 </header>
 <main>
@@ -37,7 +37,9 @@ if (result.remaining.length === 0) writeFileSync('clean.cast', serializeCast(res
 <tr><td><code>conversionNotes(cast, version)</code></td><td>Lists what would be lost by writing in that version.</td></tr>
 <tr><td><code>duration(cast)</code></td><td>The length in seconds.</td></tr>
 <tr><td><code>CastParseError</code></td><td>Thrown by <code>parseCast</code>. Has the <code>line</code> number.</td></tr>
-<tr><td><code>toSvg(cast, options?)</code></td><td>Returns a promise of a <code>SvgResult</code>: the animated picture as <code>svg</code>, the number of <code>frames</code> and the <code>fps</code> that was used. <code>SvgOptions</code> has <code>fps</code>, <code>maxFrames</code> and <code>endPause</code>.</td></tr>
+<tr><td><code>toSvg(cast, options?)</code></td><td>Returns a promise of a <code>SvgResult</code>: the animated picture as <code>svg</code>, the number of <code>frames</code> and the <code>fps</code> that was used. <code>SvgOptions</code> (the same as <code>FrameOptions</code>) has <code>fps</code>, <code>maxFrames</code> and <code>endPause</code>.</td></tr>
+<tr><td><code>toGif(cast, canvas, options?)</code></td><td>Returns a promise of a <code>GifResult</code>: the animated picture as bytes in <code>gif</code>, with <code>frames</code> and <code>fps</code>. <code>canvas(width, height)</code> is your function that makes a canvas and returns its 2D drawing context (a <code>GifContext</code>), because letters have to be painted. The options are the same as for <code>toSvg</code>, with at most 600 pictures unless you say otherwise.</td></tr>
+<tr><td><code>GifWriter</code></td><td>Writes a GIF from pixels. <code>new GifWriter(width, height)</code>, <code>add(rgba, hundredths)</code> for each picture, then <code>finish()</code> for the bytes.</td></tr>
 <tr><td><code>toHtml(cast, assets)</code></td><td>Returns a web page with a player. <code>assets</code> is a <code>PlayerAssets</code>: the script, styles and licence text of asciinema-player.</td></tr>
 </table></div>
 

@@ -59,6 +59,14 @@ Exit codes
   2  the options or the recording could not be used
 `;
 
+/** Options that only one command knows. Anywhere else they are refused, because ignoring one could leave a secret in the file. */
+const OWN_OPTIONS: Record<string, string[]> = {
+  trim: ['start', 'end', 'cut', 'speed', 'idle', 'mode'],
+  scrub: ['word', 'skip', 'mask', 'drop-input', 'check', 'allow', 'random', 'settings', 'no-settings'],
+  html: [],
+  svg: ['fps'],
+};
+
 class UsageError extends Error {}
 const say = (s: string) => process.stderr.write(s + '\n');
 
@@ -106,7 +114,11 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(HELP);
     return v.help ? 0 : 2;
   }
-  if (!['trim', 'scrub', 'html', 'svg'].includes(command)) throw new UsageError(`unknown command "${command}"`);
+  if (!Object.hasOwn(OWN_OPTIONS, command)) throw new UsageError(`unknown command "${command}"`);
+  for (const [owner, names] of Object.entries(OWN_OPTIONS)) {
+    const wrong = owner === command ? undefined : names.find((n) => n in v);
+    if (wrong) throw new UsageError(`--${wrong} belongs to "castredact ${owner}" and does nothing with "${command}"`);
+  }
   if (!file || positionals.length > 2) throw new UsageError('give one recording to work on');
   if (v.format && v.format !== '2' && v.format !== '3') throw new UsageError('--format must be 2 or 3');
   if (v.mode && !['auto', 'snapshot', 'replay'].includes(v.mode)) throw new UsageError('--mode must be auto, snapshot or replay');

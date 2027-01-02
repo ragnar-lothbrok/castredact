@@ -155,6 +155,16 @@ it('exits with 2 for wrong options and files that cannot be read', () => {
   }
 });
 
+it('refuses an option that the command would ignore', () => {
+  // Someone who writes this expects the word to be gone from the page.
+  for (const args of [['html', sample, '--word', 'staging'], ['svg', sample, '-w', 'staging'], ['trim', sample, '--drop-input'], ['trim', sample, '--check'], ['scrub', sample, '--cut', '1-2'], ['html', sample, '--fps', '5']]) {
+    const r = run(args);
+    expect(r.code, args.join(' ')).toBe(2);
+    expect(r.err, args.join(' ')).toMatch(/--[a-z-]+ belongs to "castredact (scrub|trim|svg)" and does nothing with/);
+    expect(r.out).toBe('');
+  }
+});
+
 it('lists the same options in the help, the README and the code', () => {
   const options = (s: string) => [...new Set(s.match(/(?<![\w-])--[a-z]+(?:-[a-z]+)*/g))].sort();
   const code = [...readFileSync('src/cli.ts', 'utf8').matchAll(/'?([a-z-]+)'?: \{ type: '(?:string|boolean)'/g)].map((m) => `--${m[1]}`).sort();

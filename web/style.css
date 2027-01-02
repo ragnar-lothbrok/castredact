@@ -114,7 +114,7 @@ fieldset { display: grid; gap: 8px; margin: 0; padding: 10px 14px; border: 1px s
   input, select, textarea { font-size: 16px !important; }
 }
 
-.panel h3, dialog h3 { margin: 16px 0 4px; font-size: 14px; }
+aside h3, dialog h3 { margin: 16px 0 4px; font-size: 14px; }
 details#kinds { margin: 8px 0; }
 details#kinds summary { cursor: pointer; }
 .kinds { margin: 6px 0; padding: 0; list-style: none; }

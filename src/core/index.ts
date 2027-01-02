@@ -7,5 +7,7 @@ export { History } from './history.js';
 export { MASKS, applyMask, redact, scan, verify, type Finding, type Place, type RedactOptions, type RedactResult, type ScanOptions } from './scan.js';
 export { KINDS, PATTERNS } from './patterns.js';
 export { SETTINGS_FILE, SettingsError, emptySettings, mergeSettings, parseSettings, serializeSettings, toScanOptions, wordFromSelection, type Settings } from './settings.js';
+export type { FrameOptions } from './frames.js';
+export { GifWriter, toGif, type GifContext, type GifResult } from './gif.js';
 export { toSvg, type SvgOptions, type SvgResult } from './svg.js';
 export { toHtml, type PlayerAssets } from './html.js';

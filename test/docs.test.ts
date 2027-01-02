@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as core from '../src/core/index.js';
 import { KINDS } from '../src/core/index.js';
@@ -49,6 +50,45 @@ describe('documentation pages', () => {
     expect(fromPage).toEqual(fromReadme);
     const words = (s: string) => s.replace(/<[^>]+>|```sh|[`*\[\]]|\(https?:[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     expect(words(page).replace(/^Run it locally /, '')).toBe(words(readme).replace(/\b\d\. /g, ''));
+  });
+
+  it('explain the editor in the same words as the README', () => {
+    const plain = (s: string) => s.replace(/<[^>]+>|\*\*|`|\]\([^)]*\)|\[/g, '').replace(/\s+/g, ' ').trim();
+    const readme = [...read('README.md').split('### In the browser')[1].split('\n\n| ')[0].matchAll(/^\d+\. (.*)$/gm)].map((m) => plain(m[1]));
+    const page = read('docs/editor.html');
+    expect(readme.length).toBeGreaterThan(5);
+    expect([...page.split('id="steps"')[1].split('</ol>')[0].matchAll(/<li>(.*)<\/li>/g)].map((m) => plain(m[1]))).toEqual(readme);
+    // Every button the steps name is on the page under that name.
+    const html = read('web/index.html') + read('web/main.ts');
+    const names = [...page.split('id="steps"')[1].split('</ol>')[0].matchAll(/<strong>([^<]+)</g)].map((m) => m[1]);
+    for (const name of names) expect(html, name).toContain(name);
+  });
+
+  it('have links in the README that lead somewhere', () => {
+    const readme = read('README.md');
+    const ids = [...readme.matchAll(/^#+ (.*)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\w\- ]/g, '').replaceAll(' ', '-'));
+    for (const [, url] of readme.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^https?:/.test(url) || url === 'demo.svg') continue;
+      if (url.startsWith('#')) expect(ids, url).toContain(url.slice(1));
+      else expect(existsSync(url), url).toBe(true);
+    }
+    const contents = [...readme.split('## Contents')[1].split('\n## ')[0].matchAll(/^- \[(.*?)\]/gm)].map((m) => m[1]);
+    expect(contents).toEqual([...readme.matchAll(/^## (.*)$/gm)].map((m) => m[1]).filter((n) => n !== 'Contents'));
+  });
+
+  it('have diagrams that are up to date and match the code', () => {
+    const r = spawnSync(process.execPath, ['scripts/make-diagrams.mjs', '--check'], { encoding: 'utf8' });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    const code = readdirSync('src/core').map((f) => read(`src/core/${f}`)).join('\n');
+    const tables = [...read('docs/diagrams/data-model.drawio').matchAll(/value="&#60;b&#62;(\w+)&#60;\/b&#62;((?:&#60;br&#62;[^"]*?)+)"/g)];
+    expect(tables).toHaveLength(10);
+    for (const [, name, rest] of tables) {
+      const drawn = rest.split('&#60;br&#62;').filter(Boolean).map((f) => f.match(/^\w+\??/)![0]);
+      const body = code.match(new RegExp(`(?:interface|class) ${name}(?:<T>)? \\{\\n([\\s\\S]*?)\\n\\}`))![1];
+      if (name === 'History') for (const f of drawn) expect(body, f).toMatch(new RegExp(`\\b${f}\\b`));
+      else expect(drawn, name).toEqual([...body.matchAll(/^ {2}(\w+\??)[:(]/gm)].map((m) => m[1]));
+    }
   });
 
   it('load nothing from other sites and link only to pages that exist', () => {

@@ -12,7 +12,7 @@ If you find a way in which castredact leaks a secret that it reported as removed
 
 ## What you need
 
-- Node.js 20 or later, with npm
+- Node.js 22.12 or later, with npm. The test runner needs it; the finished tool also runs on Node.js 20
 - git
 
 ## Set up
@@ -46,15 +46,19 @@ To try the editor, run `npm run dev` and open the address it prints. To try the 
 | `test/edit.test.ts` | Pauses, speed, markers, undo, and cuts compared cell by cell in a terminal without a display |
 | `test/redact.test.ts` | The secret finder: each pattern, secrets in pieces, other places, and text that must not match |
 | `test/cli.test.ts` | The command line tool, run as a program |
-| `test/docs.test.ts` | The documentation lists every option and every exported name, and loads nothing from other sites |
+| `test/settings.test.ts` | The settings file, allowed values, random-looking text and text selected by hand |
+| `test/svg.test.ts`, `test/gif.test.ts` | The animated pictures. GIF files are read back by a small decoder in the test |
+| `test/editor.test.ts` | The editor page: opening, editing, keys, secrets, review, settings and export |
+| `test/preview.test.ts` | The preview shows the right screen at each time |
+| `test/docs.test.ts` | The documentation lists every option and every exported name, loads nothing from other sites, and the diagrams match the code |
 
-The editor page has no automated tests. If you change it, try it by hand at a desktop and a phone width, and look at the browser console.
+The editor tests run the real page without a browser, and only the drawing of the terminal is replaced. They cannot see what it looks like. If you change the page, also try it by hand at a desktop and a phone width, and look at the browser console.
 
 ## Where things are
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core/` | The library. `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `settings.ts` reads the settings file, `svg.ts` draws the animated picture, `scan.ts` finds and replaces secrets with the help of `grid.ts` (a small terminal model) and `patterns.ts` (the list of patterns) |
+| `src/core/` | The library. `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `settings.ts` reads the settings file, `svg.ts` and `gif.ts` draw the animated pictures from the screens that `frames.ts` collects, `scan.ts` finds and replaces secrets with the help of `grid.ts` (a small terminal model) and `patterns.ts` (the list of patterns) |
 | `src/cli.ts` | The command line tool |
 | `web/` | The editor page |
 | `docs/` | The documentation pages: plain HTML and CSS, no build step |

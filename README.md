@@ -8,7 +8,24 @@ It is for anyone who records a terminal session and wants to share it, in docume
 
 ![The castredact editor with the sample recording](docs/editor.jpg)
 
-More to read: [overview](https://ragnar-lothbrok.github.io/castredact/docs/), [command line](https://ragnar-lothbrok.github.io/castredact/docs/cli.html), [file formats](https://ragnar-lothbrok.github.io/castredact/docs/format.html) and [library](https://ragnar-lothbrok.github.io/castredact/docs/api.html). The same pages are in [`docs/`](docs/).
+More to read: [using the editor](https://ragnar-lothbrok.github.io/castredact/docs/editor.html), [overview](https://ragnar-lothbrok.github.io/castredact/docs/), [command line](https://ragnar-lothbrok.github.io/castredact/docs/cli.html), [file formats](https://ragnar-lothbrok.github.io/castredact/docs/format.html) and [library](https://ragnar-lothbrok.github.io/castredact/docs/api.html). The same pages are in [`docs/`](docs/).
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Please read this before you share a recording](#please-read-this-before-you-share-a-recording)
+- [Requirements](#requirements)
+- [How to use it](#how-to-use-it)
+- [Architecture and design](#architecture-and-design)
+- [Run it locally](#run-it-locally)
+- [What the secret finder looks for](#what-the-secret-finder-looks-for)
+- [Supported formats](#supported-formats)
+- [Limits](#limits)
+- [Use it as a library](#use-it-as-a-library)
+- [Work on castredact](#work-on-castredact)
+- [Decisions made for the owner to confirm](#decisions-made-for-the-owner-to-confirm)
+- [Similar tools](#similar-tools)
+- [Licence](#licence)
 
 ## What it does
 
@@ -20,7 +37,7 @@ More to read: [overview](https://ragnar-lothbrok.github.io/castredact/docs/), [c
 - Lets you go through the findings one by one, with the screen before and after, and mark the ones that are not secrets.
 - Keeps your words, the kinds to skip and the values that are not secrets in one settings file, which the editor and the command line tool both read.
 - Saves a web page with the player inside, as one HTML file that works offline.
-- Saves an animated SVG picture, for a README or a chat that cannot show a player.
+- Saves an animated SVG picture or a GIF, for a README or a chat that cannot show a player.
 
 ## Please read this before you share a recording
 
@@ -30,261 +47,41 @@ castredact looks for known patterns, so it **can miss secrets**. It cannot know 
 - Add your own words to the search: customer names, host names, user names.
 - If a real key was shown in a recording, replace the key. Hiding it in the file does not help if someone has already seen it.
 
-## Architecture and design
-
-castredact has no server and no database. The editor is a set of static files, and everything it does with a recording happens inside the browser tab. The command line tool does the same work on your own computer.
-
-### Architecture diagram
-
-```mermaid
-flowchart TB
-  subgraph you["Your computer"]
-    file["Recording file (.cast)"]
-    settings["Settings file (castredact.json)"]
-    subgraph tab["Browser tab: the editor"]
-      page["Editor page"]
-      preview["Preview (xterm.js)"]
-      coreweb["Core library"]
-      page --> preview
-      page --> coreweb
-    end
-    subgraph shell["Terminal"]
-      cli["Command line tool"]
-      corecli["Core library"]
-      cli --> corecli
-    end
-    result["Results: .cast, web page (.html), animated picture (.svg)"]
-    file -->|"opened by you"| page
-    settings -->|"opened by you"| page
-    page -->|"saved by you"| result
-    file --> cli
-    settings --> cli
-    cli --> result
-  end
-  subgraph outside["Outside the project"]
-    pages["GitHub Pages: static files only"]
-    actions["GitHub Actions: test, build, publish"]
-  end
-  pages -->|"page, scripts and styles, download only"| page
-  actions -->|"publishes the site folder"| pages
-```
-
-No arrow leaves the browser tab or the terminal towards the network. GitHub Pages only hands out the files of the editor; the recording, the settings and the results stay on your computer. The page also carries a content security policy that only allows connections to the place the page itself came from.
-
-| Part | What it does | Where the code is |
-| --- | --- | --- |
-| Core library | Reads and writes recordings, edits them, finds and replaces secrets, reads the settings file, and writes the web page and the animated picture. It has no user interface code | `src/core/` |
-| Editor page | Preview, timeline, list of findings, review dialog and export dialog. It keeps the open recording and the undo steps in memory | `web/` |
-| Preview | Draws the recording at a point in time with xterm.js | `web/preview.ts` |
-| Command line tool | The commands `scrub`, `trim`, `html` and `svg`. Reads a file or standard input and writes a file or standard output | `src/cli.ts` |
-| Documentation pages | Plain HTML and CSS, copied next to the editor when the site is built | `docs/`, `scripts/copy-docs.mjs` |
-| Sample recording | A made-up recording that the editor opens at the start | `examples/`, `scripts/make-sample.mjs` |
-| Site build | Vite builds `web/` into the `site/` folder and adds the content security policy | `vite.config.ts` |
-| GitHub Actions | Runs the type check, the tests and the site build, tries the command line tool, and publishes `site/` to GitHub Pages | `.github/workflows/ci.yml` |
-
-Inside the core, `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `screen.ts` is a terminal without a display (xterm.js headless), `scan.ts` finds and replaces secrets with the help of `parser.ts`, `grid.ts` and `patterns.ts`, `settings.ts` reads the settings file, and `html.ts` and `svg.ts` write the two other export types.
-
-### Main flows
-
-Removing secrets in the editor:
-
-```mermaid
-sequenceDiagram
-  actor Person
-  participant Editor as Editor page
-  participant Core as Core library
-  Person->>Editor: Open a .cast file
-  Editor->>Core: parseCast(text)
-  Core-->>Editor: Cast
-  Editor->>Core: scan(cast, options)
-  Core-->>Editor: Findings
-  Editor-->>Person: List of possible secrets
-  Person->>Editor: Replace the ticked ones
-  Editor->>Core: redact(cast, options)
-  Note over Core: scan, replace with same-width characters, scan again
-  Core-->>Editor: New cast, removed, remaining
-  Editor-->>Person: Result of the second scan
-  Person->>Editor: Export
-  Editor->>Core: serializeCast, then parseCast of that text
-  Editor->>Core: verify(written, removed, options)
-  Core-->>Editor: What is still there
-  Editor-->>Person: Warning, or the file to save
-```
-
-Cutting a part out without changing the later screen:
-
-```mermaid
-sequenceDiagram
-  participant Caller as Editor or command line
-  participant Cut as cut()
-  participant A as Screen of the original
-  participant B as Screen of the edited copy
-  Caller->>Cut: cut(cast, from, to, mode)
-  Cut->>A: Play everything up to the end of the cut
-  A-->>Cut: Snapshot of the screen
-  Note over Cut: Put one event with the snapshot where the cut was
-  Cut->>B: Play the edited events up to the cut
-  loop Rest of the recording, in steps
-    Cut->>A: Play the next events
-    Cut->>B: Play the same events
-    Cut->>Cut: Compare the two fingerprints
-  end
-  alt Screens are equal all the way
-    Cut-->>Caller: method snapshot, exact true
-  else They differ and the mode is auto
-    Note over Cut: Keep the removed output and play it in an instant
-    Cut-->>Caller: method replay, exact true
-  else They differ and the mode is snapshot
-    Cut-->>Caller: method snapshot, exact false
-  end
-```
-
-Two simpler cases need no snapshot: a cut that runs to the end of the recording (method `trim`), and a cut whose removed part printed nothing (method `none`).
-
-### Data model
-
-There is no database. These are the structures the code works with.
-
-```mermaid
-classDiagram
-  class Cast {
-    CastVersion version
-    CastHeader header
-    CastEvent[] events
-    string[] warnings
-  }
-  class CastHeader {
-    number cols
-    number rows
-    string termType
-    string termVersion
-    Theme theme
-    number timestamp
-    number idleTimeLimit
-    string command
-    string title
-    Record env
-    string[] tags
-    Record extra
-  }
-  class Theme {
-    string fg
-    string bg
-    string palette
-  }
-  class CastEvent {
-    number time
-    string code
-    unknown data
-  }
-  class History {
-    past
-    future
-    current
-    limit
-    push(value, label)
-    undo()
-    redo()
-  }
-  class Finding {
-    string id
-    string kind
-    string label
-    string value
-    boolean random
-    Place[] places
-    number firstTime
-    number characters
-    Map marks
-  }
-  class Pattern {
-    string id
-    string label
-    RegExp regex
-    boolean random
-    accept(value, text, index)
-  }
-  class Settings {
-    string[] words
-    string[] skip
-    string[] allow
-    boolean random
-  }
-  class RedactResult {
-    Cast cast
-    Finding[] removed
-    Finding[] kept
-    Finding[] remaining
-  }
-  class CutResult {
-    Cast cast
-    string method
-    boolean exact
-  }
-  Cast "1" *-- "1" CastHeader
-  Cast "1" *-- "many" CastEvent
-  CastHeader "1" o-- "0..1" Theme
-  History "1" o-- "many" Cast : undo and redo steps
-  Finding "many" ..> "1" Cast : marks point into
-  Finding "many" ..> "1" Pattern : kind is the pattern id
-  Settings ..> Pattern : skip names pattern ids
-  RedactResult "1" o-- "1" Cast
-  RedactResult "1" o-- "many" Finding
-  CutResult "1" o-- "1" Cast
-```
-
-- **Cast** is one recording in one shape, whichever version the file used. Event times are seconds from the start. Header fields that castredact does not know are kept in `extra` and written back unchanged. An edit never changes a `Cast`; it returns a new one.
-- **CastEvent** codes are `o` output, `i` input, `m` marker, `r` resize and `x` exit. Other codes are kept as they are.
-- **Finding** is one possible secret. `marks` holds, for each text in the recording, the character positions to hide. Besides the patterns, a finding can have the kind `word`, `hidden-prompt`, `env` or `clipboard`.
-- **Settings** is the content of `castredact.json`.
-
-Where state is kept:
-
-| State | Where | How long |
-| --- | --- | --- |
-| The open recording and up to 200 undo steps | Memory of the browser tab | Until the tab is closed or another file is opened |
-| Findings and the list of what was already replaced | Memory of the browser tab | Until the tab is closed or another file is opened |
-| Values marked as not a secret and the choices under "What to look for" | Memory of the browser tab | Until the tab is closed |
-| Words, kinds to skip, allowed values, the random-text switch | The file `castredact.json`, only when you save it or write it yourself | As long as you keep the file |
-| Anything in the command line tool | Memory of one run | Until the command ends |
-
-The editor does not use localStorage, cookies or the address of the page to keep anything.
-
-Files read and written:
-
-| File | Read | Written | Notes |
-| --- | --- | --- | --- |
-| asciicast version 2 (`.cast`) | Yes | Yes | One JSON header line, then one JSON line per event with the time since the start |
-| asciicast version 3 (`.cast`) | Yes | Yes | The same, with the time since the previous event, and comment lines that start with `#` |
-| `castredact.json` | Yes | Yes, from the editor | A JSON object with `words`, `skip`, `allow` and `random` |
-| Web page (`.html`) | No | Yes | The recording and asciinema-player in one file |
-| Animated picture (`.svg`) | No | Yes | One picture per change of the screen, moved by a CSS animation |
-
-### Design decisions
-
-- **No server.** A recording can hold secrets, so it should not be sent anywhere. Static files are also free to host and easy to check.
-- **One core for the editor and the command line.** Both give the same result, and the core can be tested without a browser.
-- **Edits return a new recording.** Undo and redo are then a list of earlier values, and a failed edit cannot leave a recording half changed.
-- **One shape in memory for both versions.** Every edit is written once, and converting is reading one version and writing the other.
-- **Secrets are searched on a rebuilt screen, not in the raw text.** A typed token is stored as many small events with colour codes between them, so a search of the raw text would miss it.
-- **Hidden characters keep their width.** Tables and boxes stay lined up, and no event has to be moved or removed.
-- **The result is scanned again, and once more at export.** Undo can bring a secret back, and hiding one match can uncover another.
-- **A cut is checked by playing both versions.** Output before a cut decides what the later screen looks like. If a snapshot does not give the same screens, the removed output is kept and played in an instant instead.
-- **Nothing is remembered between visits.** The page promises that the recording stays with you, so settings live in a file that you save yourself.
-- **Unknown entries in the settings file are an error.** A typing mistake cannot switch a check off without anyone noticing.
-
 ## Requirements
 
 - The editor needs a current browser: Chrome, Edge, Firefox or Safari. There is nothing to install and no account.
 - The command line tool and the library need Node.js 20 or later.
+- To work on castredact itself and run its tests you need Node.js 22.12 or later.
 
-There is nothing to configure: no settings file, no environment variables and no server. The page makes no requests to other sites, and it has a security policy that tells the browser to block them.
+Nothing has to be configured. There is no server and there are no environment variables, and [the settings file](#the-settings-file) is optional. The page makes no requests to other sites, and it has a security policy that tells the browser to block them.
 
-## Quick start
+## How to use it
 
-To use castredact you only need the page linked at the top. To run it on your own computer, see [Run it locally](#run-it-locally).
+You can use the page in your browser, the command line tool, or the library. Nothing has to be installed for the page.
 
-In the browser: open the page, choose **Open file** or drop a `.cast` file on it, edit, then **Export**.
+### In the browser
+
+1. Open [the editor](https://ragnar-lothbrok.github.io/castredact/). It starts with a sample recording, so you can try everything first.
+2. Choose **Open file**, or drop a `.cast` file on the page.
+3. Look at **Secrets** on the right. It lists what was found. The time next to a finding takes you to where it is on screen.
+4. Add names that only you know, one per line, such as a customer or a server, and choose **Scan again**.
+5. Choose **Review one by one** to see each finding before and after, and decide: **Replace**, **Not a secret** or **Skip**. To replace everything that is ticked in one go, use the red button under the list.
+6. Play the recording. If you see something that was missed, select it in the preview with the mouse and choose **Hide selected text**. It is replaced everywhere it appears.
+7. To cut a part out, drag over it on the timeline and choose **Cut**. **Keep only this**, **Change speed** and **Shorten pauses** work in the same way. **Undo** takes back any step.
+8. Choose **Export**. The file is scanned once more, and the dialog tells you if something is still in it. Pick a file type and choose **Download**.
+9. Watch the exported file once before you share it.
+
+Which file type to choose:
+
+| File type | Good for |
+| --- | --- |
+| .cast version 3 | asciinema 3.0 and later |
+| .cast version 2 | Older versions of asciinema and other players |
+| Web page | A page of your own, or to send someone one file that works offline. It has a player with a pause button |
+| Animated picture (SVG) | A README on GitHub. Sharp at any size and small |
+| GIF | Chat and slides that do not show SVG. Larger, and the text is not sharp when it is enlarged |
+
+Keys that work while no text field or dialog is open:
 
 | Key | Action |
 | --- | --- |
@@ -328,7 +125,7 @@ npx --yes github:ragnar-lothbrok/castredact svg clean.cast -o demo.svg
 | Command | Option | What it does |
 | --- | --- | --- |
 | all | `-o`, `--output <file>` | Where to write the result. Without it, the result goes to standard output |
-| all | `-f`, `--format <2\|3>` | asciicast version to write. The default is the version of the input. It has no effect with `html` or `--check` |
+| all | `-f`, `--format <2\|3>` | asciicast version to write. The default is the version of the input. It has no effect with `html`, `svg` or `--check` |
 | all | `-h`, `--help` and `--version` | Show the help or the version |
 | `trim` | `--start <time>`, `--end <time>` | Remove everything before or after this time |
 | `trim` | `--cut <from-to>` | Remove a part. Can be repeated |
@@ -346,6 +143,8 @@ npx --yes github:ragnar-lothbrok/castredact svg clean.cast -o demo.svg
 | `scrub` | `--settings <file>` | Read words, kinds to skip and allowed values from this file. Without it, `castredact.json` in the current folder is used when there is one |
 | `scrub` | `--no-settings` | Do not read `castredact.json` |
 | `svg` | `--fps <number>` | Most pictures per second, from 0.5 to 30. The default is 10. Lower gives a smaller file |
+
+An option that belongs to another command is refused, so `html --word` cannot look as if it hid something.
 
 All times are in seconds of the original recording, also when you combine several options. Use `-` as the file name to read from standard input.
 
@@ -377,13 +176,128 @@ Put a file named `castredact.json` in the folder where you run castredact, and `
 
 Options on the command line are added to the file. An entry that castredact does not know stops it with exit code 2, so a typing mistake cannot switch a check off without anyone noticing. Do not put real secrets in `words`: to hide one secret in one recording, use **Hide selected text** in the editor or `--word` on the command line.
 
-### Animated picture
+### Check recordings in CI
+
+This fails a build when a recording in `docs/` contains something that looks like a secret:
+
+```sh
+for f in docs/*.cast; do
+  npx --yes github:ragnar-lothbrok/castredact scrub "$f" --check || exit 1
+done
+```
+
+### Animated pictures
 
 `castredact svg` and the **Animated picture** choice in the Export dialog write one SVG file that plays by itself and loops. It needs no script, so it works in a README. Changes that come faster than the rate are joined into one picture, and a long recording gets a lower rate so the file stays small. The cursor is not drawn, there is no pause button, and the text uses the reader's own monospace font, so it can look a little different from the terminal.
 
+The editor can also write a GIF. It is made in the page, without uploading anything. The command line tool cannot write one, because drawing letters needs the fonts of a browser. To show a picture in a README:
+
+```md
+![What the recording shows](demo.svg)
+```
+
+### When something does not work
+
+| What you see | What to do |
+| --- | --- |
+| The page says it could not open the file | The file is not asciicast version 2 or 3. The message names the line that could not be read. Version 1 files are not supported. |
+| A secret was not found | Select it in the preview and choose **Hide selected text**, or add it as a word. On the command line, use `--word`. |
+| Harmless text is listed | Choose **Not a secret** in the review, or switch that kind off under **What to look for**. On the command line, use `--allow` or `--skip`. |
+| After a cut, the page says that the removed output is still in the file | The screen could not be copied exactly, so the output was kept and plays in an instant. Scan again before you share the file. |
+| `npx` takes long or fails the first time | It builds castredact on your computer, which needs Node.js 20 or later and access to npm and GitHub. Run it again, or clone the repository as in [Run it locally](#run-it-locally). |
+| The command line tool says that an option belongs to another command | It refuses options that would do nothing. To hide a word in a web page, run `scrub --word` first and `html` on the result. |
+| The GIF takes a while | Every picture is drawn and packed in the page. Shorten long parts first, or choose SVG. |
+
+## Architecture and design
+
+castredact has no server and no database. The editor is a set of static files, and everything it does with a recording happens inside the browser tab. The command line tool does the same work on your own computer.
+
+The diagrams are in [`docs/diagrams/`](docs/diagrams/), each as a picture and as a `.drawio` file that opens in [draw.io](https://app.diagrams.net). Both are written by `npm run diagrams` from one description in `scripts/make-diagrams.mjs`, so change them there.
+
+### Architecture diagram
+
+![The parts of castredact. Files go into the browser tab or the terminal and results come out. Nothing goes from there to the network.](docs/diagrams/architecture.svg)
+
+No arrow leaves the browser tab or the terminal towards the network. GitHub Pages only hands out the files of the editor; the recording, the settings and the results stay on your computer. The page also carries a content security policy that only allows connections to the place the page itself came from.
+
+| Part | What it does | Where the code is |
+| --- | --- | --- |
+| Core library | Reads and writes recordings, edits them, finds and replaces secrets, reads the settings file, and writes the web page and the animated pictures. It has no user interface code | `src/core/` |
+| Editor page | Preview, timeline, list of findings, review dialog and export dialog. It keeps the open recording and the undo steps in memory | `web/` |
+| Preview | Draws the recording at a point in time with xterm.js | `web/preview.ts` |
+| Command line tool | The commands `scrub`, `trim`, `html` and `svg`. Reads a file or standard input and writes a file or standard output | `src/cli.ts` |
+| Documentation pages | Plain HTML and CSS, copied next to the editor when the site is built | `docs/`, `scripts/copy-docs.mjs` |
+| Sample recording | A made-up recording that the editor opens at the start | `examples/`, `scripts/make-sample.mjs` |
+| Site build | Vite builds `web/` into the `site/` folder and adds the content security policy | `vite.config.ts` |
+| GitHub Actions | Runs the type check, the tests and the site build, tries the command line tool, and publishes `site/` to GitHub Pages | `.github/workflows/ci.yml` |
+
+Inside the core, `format.ts` reads and writes, `edit.ts` and `cut.ts` change a recording, `screen.ts` is a terminal without a display (xterm.js headless), `scan.ts` finds and replaces secrets with the help of `parser.ts`, `grid.ts` and `patterns.ts`, `settings.ts` reads the settings file, `html.ts` writes the web page, and `svg.ts` and `gif.ts` write the pictures from the screens that `frames.ts` collects.
+
+### Main flows
+
+Removing secrets in the editor:
+
+![The steps from opening a recording to saving it, between you, the editor page and the core library.](docs/diagrams/removing-secrets.svg)
+
+Cutting a part out without changing the later screen:
+
+![How a cut is made and checked, and the four ways it can end.](docs/diagrams/cutting.svg)
+
+The names in the boxes on the right are the `method` that `cut` returns.
+
+### Data model
+
+There is no database. These are the structures the code works with.
+
+![The structures the code works with, their fields and how they refer to each other.](docs/diagrams/data-model.svg)
+
+- **Cast** is one recording in one shape, whichever version the file used. Event times are seconds from the start. Header fields that castredact does not know are kept in `extra` and written back unchanged. An edit never changes a `Cast`; it returns a new one.
+- **CastEvent** codes are `o` output, `i` input, `m` marker, `r` resize and `x` exit. Other codes are kept as they are.
+- **Finding** is one possible secret. `marks` holds, for each text in the recording, the character positions to hide. Besides the patterns, a finding can have the kind `word`, `hidden-prompt`, `env` or `clipboard`.
+- **Settings** is the content of `castredact.json`.
+
+Where state is kept:
+
+| State | Where | How long |
+| --- | --- | --- |
+| The open recording and up to 200 undo steps | Memory of the browser tab | Until the tab is closed or another file is opened |
+| Findings and the list of what was already replaced | Memory of the browser tab | Until the tab is closed or another file is opened |
+| Values marked as not a secret | Memory of the browser tab | Until the tab is closed or another file is opened. Saving the settings file keeps them |
+| Your words, the choices under "What to look for" and an opened settings file | Memory of the browser tab | Until the tab is closed |
+| Words, kinds to skip, allowed values, the random-text switch | The file `castredact.json`, only when you save it or write it yourself | As long as you keep the file |
+| Anything in the command line tool | Memory of one run | Until the command ends |
+
+The editor does not use localStorage, cookies or the address of the page to keep anything.
+
+Files read and written:
+
+| File | Read | Written | Notes |
+| --- | --- | --- | --- |
+| asciicast version 2 (`.cast`) | Yes | Yes | One JSON header line, then one JSON line per event with the time since the start |
+| asciicast version 3 (`.cast`) | Yes | Yes | The same, with the time since the previous event, and comment lines that start with `#` |
+| `castredact.json` | Yes | Yes, from the editor | A JSON object with `words`, `skip`, `allow` and `random` |
+| Web page (`.html`) | No | Yes | The recording and asciinema-player in one file |
+| Animated picture (`.svg`) | No | Yes | One picture per change of the screen, moved by a CSS animation |
+| Animated picture (`.gif`) | No | Yes, from the editor | One picture per change of the screen. Only the part that changed is stored |
+
+### Design decisions
+
+- **No server.** A recording can hold secrets, so it should not be sent anywhere. Static files are also free to host and easy to check.
+- **One core for the editor and the command line.** Both give the same result, and the core can be tested without a browser.
+- **Edits return a new recording.** Undo and redo are then a list of earlier values, and a failed edit cannot leave a recording half changed.
+- **One shape in memory for both versions.** Every edit is written once, and converting is reading one version and writing the other.
+- **Secrets are searched on a rebuilt screen, not in the raw text.** A typed token is stored as many small events with colour codes between them, so a search of the raw text would miss it.
+- **Hidden characters keep their width.** Tables and boxes stay lined up, and no event has to be moved or removed.
+- **The result is scanned again, and once more at export.** Undo can bring a secret back, and hiding one match can uncover another.
+- **A cut is checked by playing both versions.** Output before a cut decides what the later screen looks like. If a snapshot does not give the same screens, the removed output is kept and played in an instant instead.
+- **Nothing is remembered between visits.** The page promises that the recording stays with you, so settings live in a file that you save yourself.
+- **Unknown entries in the settings file are an error, and so are options of another command.** A typing mistake cannot switch a check off without anyone noticing.
+- **A value marked as not a secret counts for one recording.** The same text can be a real secret in the next one.
+- **The GIF is written by castredact itself.** That is about 200 lines, and it saves a library that would have to be trusted with the recording.
+
 ## Run it locally
 
-You need [Node.js](https://nodejs.org) 20 or later (it comes with npm) and git. There is no database, no account and nothing to configure.
+You need [Node.js](https://nodejs.org) 22.12 or later (it comes with npm) and git. There is no database, no account and nothing to configure.
 
 1. Get the code.
 
@@ -461,7 +375,7 @@ Header fields and event types that castredact does not know are kept. Converting
 - Cuts are checked with xterm.js. Other players can draw unusual output differently.
 - Markers and typed input inside a cut are removed with it.
 - The whole file is held in memory. Recordings of a few megabytes are fine; very large ones will be slow.
-- There is no GIF or video export. The animated SVG picture is the nearest thing.
+- There is no video export, and a GIF can only be made in the editor.
 - Long random-looking text is only flagged when you ask for it, and it still misses keys that are short or have no capital letters or digits.
 
 ## Use it as a library
@@ -495,6 +409,7 @@ npm run dev         # the editor, on a local address
 npm run build       # the library and command line tool, in dist/
 npm run build:site  # the static page and the documentation, in site/
 npm run sample      # write the sample recording again
+npm run diagrams    # write docs/diagrams again
 ```
 
 | Folder | What is in it |
@@ -502,8 +417,8 @@ npm run sample      # write the sample recording again
 | `src/core/` | The library: formats, edits, cuts and the secret finder. No user interface code |
 | `src/cli.ts` | The command line tool |
 | `web/` | The editor page |
-| `test/` | Tests for the core and the command line tool |
-| `docs/` | The documentation pages, plain HTML |
+| `test/` | Tests for the core, the command line tool, the editor page and the documentation |
+| `docs/` | The documentation pages, plain HTML, and the diagrams |
 | `examples/` | A made-up sample recording, written by `scripts/make-sample.mjs` |
 
 The tests compare screens cell by cell with a terminal that has no display (`@xterm/headless`). All secrets in the tests and the sample are made up, and so is everything else in the sample: the shop, the host names and the keys.
@@ -517,10 +432,10 @@ These were chosen on the cautious side and are easy to change.
 | Decision | What was chosen | Why | Where to change it |
 | --- | --- | --- | --- |
 | Is long random-looking text flagged by default? | No. It is on with `--random`, `"random": true` or a tick in the editor | It also matches build ids and other harmless values, and a `--check` in CI that fails for those gets switched off | `OPTIONAL_KINDS` in `src/core/patterns.ts` |
-| Animated SVG or GIF first? | SVG. GIF is not built | SVG needs no new library, stays sharp and is small. GIF needs an image encoder and fonts drawn to pixels | `src/core/svg.ts` |
+| Which animated pictures? | SVG in both tools, GIF only in the editor | SVG is small and sharp. A GIF needs letters drawn to pixels, which a browser can do and Node.js cannot without a new library | `src/core/svg.ts`, `src/core/gif.ts` |
 | Name and format of the settings file | `castredact.json`, plain JSON with `words`, `skip`, `allow` and `random` | JSON needs no new library and the browser can read and write it | `src/core/settings.ts` |
 | Is `castredact.json` used without being asked for? | Yes, when it is in the current folder. A line on standard error says so, and `--no-settings` turns it off | A team gets the same result in CI and on every computer without extra options | `src/cli.ts` |
-| Where does the editor remember values marked "not a secret"? | Only in the open page, until you save the settings file yourself | The editor stores nothing in the browser today, and that promise is kept | `web/main.ts` |
+| Where does the editor remember values marked "not a secret"? | Only in the open page and only for the open recording, until you save the settings file yourself | The editor stores nothing in the browser today, and that promise is kept | `web/main.ts` |
 | Does text hidden by hand go into the word list? | No | Otherwise a real secret would be written into a settings file that gets shared | `hideSelection` in `web/main.ts` |
 | Default rate of the animated picture | 10 pictures a second, 1,200 pictures at most, 2 seconds on the last one before it starts again | Smooth enough for typing, and the sample stays under 100 kB | `src/core/svg.ts` |
 
